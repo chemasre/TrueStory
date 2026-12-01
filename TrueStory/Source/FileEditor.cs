@@ -36,7 +36,8 @@ namespace TrueStory
         bool loaded;
         string loadedFilePath;
 
-        string lastSearch;
+        string? lastSearch;
+        bool lastSearchIsCaseSensitive;
 
         public FileEditor(MainWindow _window)
         {
@@ -58,6 +59,7 @@ namespace TrueStory
             _window.CopyMenuAction.Click += OnMenuCopy;
             _window.PasteMenuAction.Click += OnMenuPaste;
             _window.FindMenuAction.Click += OnMenuFind;
+            _window.RepeatFindMenuAction.Click += OnMenuRepeatFind;
             _window.GotoLineMenuAction.Click += OnMenuGotoLine;
 
             _window.FileEditorTextBox.FontSize = _window.TextSize;
@@ -67,6 +69,9 @@ namespace TrueStory
 
             loaded = false;
             loadedFilePath = "";
+
+            lastSearch = null;
+            lastSearchIsCaseSensitive = false;
 
             UpdateInfoBar();
 
@@ -93,6 +98,11 @@ namespace TrueStory
         private void OnMenuFind(object sender, RoutedEventArgs e)
         {
             DoFind();
+        }
+
+        private void OnMenuRepeatFind(object sender, RoutedEventArgs e)
+        {
+            DoFind(true);
         }
 
         private void OnMenuGotoLine(object sender, RoutedEventArgs e)
@@ -123,6 +133,8 @@ namespace TrueStory
             textBox.IsUndoEnabled = true;
             ignoreChanges = false;
 
+            lastSearch = null;
+            lastSearchIsCaseSensitive = false;
 
             lastChangeTime = DateTimeOffset.Now.ToUnixTimeMilliseconds();
 
@@ -237,20 +249,46 @@ namespace TrueStory
             }
         }
 
-        void DoFind()
+        void DoFind(bool isRepeat = false)
         {
-            DialogFind d = new();
 
-            d.Owner = window;
+            bool searchCancelled = false;
+            bool isCaseSensitive = false;
+            string? searchText = null;
 
-            d.Message.Text = "Texto a buscar";
-            d.Input.Text = textBox.SelectionLength > 0 ? textBox.SelectedText : lastSearch;
-
-            bool? result = d.ShowDialog();
-            string target = d.Input.Text;
-
-            if (result.GetValueOrDefault())
+            if (!isRepeat)
             {
+                DialogFind d = new();
+
+                d.Owner = window;
+
+                d.Message.Text = "Texto a buscar";
+                d.Input.Text = textBox.SelectionLength > 0 ? textBox.SelectedText : (lastSearch ?? "");
+
+                bool? result = d.ShowDialog();
+
+                if (result.GetValueOrDefault())
+                {
+                    searchText = d.Input.Text;
+                    isCaseSensitive = d.CaseSensitiveCheckBox.IsChecked.GetValueOrDefault();
+                }
+                else
+                {
+                    searchCancelled = true;
+                }
+            }
+            else
+            {
+                Debug.Assert(lastSearch != null);
+
+                searchText = lastSearch;
+                isCaseSensitive = lastSearchIsCaseSensitive;
+            }
+
+            if (!searchCancelled)
+            {
+                Debug.Assert(searchText != null);
+
                 textBox.Focus();
 
                 if (textBox.CaretIndex < 0 || textBox.CaretIndex >= textBox.Text.Length)
@@ -262,25 +300,23 @@ namespace TrueStory
                 bool continueSearch;
                 bool restarted = false;
 
-                bool caseSensitive = d.CaseSensitiveCheckBox.IsChecked.GetValueOrDefault();
-
                 do
                 {
                     searchStart = textBox.CaretIndex;
 
-                    if (textBox.SelectedText == target) { searchStart += textBox.SelectionLength; }
+                    if (textBox.SelectedText == searchText) { searchStart += textBox.SelectionLength; }
 
                     continueSearch = false;
 
                     string text = textBox.Text.Substring(searchStart);
 
-                    if (!caseSensitive)
+                    if (!isCaseSensitive)
                     {
                         text = text.ToLower();
-                        target = target.ToLower();
+                        searchText = searchText.ToLower();
                     }
 
-                    int foundOffset = text.IndexOf(target);
+                    int foundOffset = text.IndexOf(searchText);
 
                     if (foundOffset >= 0)
                     {
@@ -291,7 +327,7 @@ namespace TrueStory
                         textBox.CaretIndex = searchStart + foundOffset;
 
                         textBox.SelectionStart = searchStart + foundOffset;
-                        textBox.SelectionLength = target.Length;
+                        textBox.SelectionLength = searchText.Length;
                     }
                     else if (!restarted)
                     {
@@ -310,9 +346,18 @@ namespace TrueStory
 
                 } while (continueSearch);
 
-                lastSearch = target;
+                lastSearch = searchText;
+                lastSearchIsCaseSensitive = isCaseSensitive;
             }
+
+            UpdateEditMenu();
         }
+
+        private void DoRepeatFind()
+        {
+            DoFind(true);
+        }
+
 
         void DoGoto()
         {
@@ -576,6 +621,7 @@ namespace TrueStory
                 window.CopyMenuAction.IsEnabled = (textBox.SelectionLength > 0);
                 window.PasteMenuAction.IsEnabled = (SharedClipboard.Content != null);
                 window.GotoLineMenuAction.IsEnabled = true;
+                window.RepeatFindMenuAction.IsEnabled = (lastSearch != null);
             }
             else
             {
@@ -652,5 +698,14 @@ namespace TrueStory
                 DoRedo();
             }
         }
+
+        internal void OnShortcutRepeatFind()
+        {
+            if (loaded)
+            {
+                DoRepeatFind();
+            }
+        }
+
     }
 }

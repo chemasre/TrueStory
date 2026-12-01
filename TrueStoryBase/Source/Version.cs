@@ -4,9 +4,9 @@
     {
         public const int Major = 0;
         public const int Minor = 14;
-        public const int Patch = 1;
+        public const int Patch = 2;
 
-        public const string Alias = "Deshacer y rehacer";
+        public const string Alias = "Repetir búsqueda";
 
         public static string GetVersion(bool includeAlias = true)
         {

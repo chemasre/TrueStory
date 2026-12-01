@@ -32,6 +32,7 @@
                 <MenuItem x:Name="PasteMenuAction" Header="Pegar" InputGestureText="Ctrl+V"/>
                 <Separator/>
                 <MenuItem x:Name="FindMenuAction" Header="Buscar..." InputGestureText="Ctrl+F"/>
+                <MenuItem x:Name="RepeatFindMenuAction" Header="Repetir búsqueda" InputGestureText="F3"/>
                 <MenuItem x:Name="GotoLineMenuAction" Header="Ir a línea..." InputGestureText="Ctrl+G"/>
             </MenuItem>
             <MenuItem x:Name="ViewMenu" Header="Ver" Background="{DynamicResource TrueEditorMenu}" Padding="{DynamicResource TrueStoryTabItemPadding}" BorderThickness="0,0,0,0">
@@ -103,6 +104,7 @@
         <CommandBinding Command="{x:Static local:MainWindow.ShortcutCut}" Executed="OnShortcutCut"/>
         <CommandBinding Command="{x:Static local:MainWindow.ShortcutPaste}" Executed="OnShortcutPaste"/>
         <CommandBinding Command="{x:Static local:MainWindow.ShortcutGoto}" Executed="OnShortcutGoto"/>
+        <CommandBinding Command="{x:Static local:MainWindow.ShortcutRepeatFind}" Executed="OnShortcutRepeatFind"/>
         <CommandBinding Command="{x:Static local:MainWindow.ShortcutFind}" Executed="OnShortcutFind"/>
     </Window.CommandBindings>
 </Window>

@@ -74,6 +74,7 @@ namespace TrueStory
         public static RoutedCommand ShortcutPaste = new RoutedCommand();
         public static RoutedCommand ShortcutGoto = new RoutedCommand();
         public static RoutedCommand ShortcutFind = new RoutedCommand();
+        public static RoutedCommand ShortcutRepeatFind = new RoutedCommand();
 
         UIState questionPreviousUIState;
 
@@ -131,6 +132,7 @@ namespace TrueStory
             ShortcutPaste.InputGestures.Add(new KeyGesture(Key.V, ModifierKeys.Control));
             ShortcutGoto.InputGestures.Add(new KeyGesture(Key.G, ModifierKeys.Control));
             ShortcutFind.InputGestures.Add(new KeyGesture(Key.F, ModifierKeys.Control));
+            ShortcutRepeatFind.InputGestures.Add(new KeyGesture(Key.F3));
 
             loadedFileChanges = new();
 
@@ -981,6 +983,11 @@ namespace TrueStory
         private void OnShortcutFind(object sender, RoutedEventArgs e)
         {
             fileEditor.OnShortcutFind();
+        }
+
+        private void OnShortcutRepeatFind(object sender, RoutedEventArgs e)
+        {
+            fileEditor.OnShortcutRepeatFind();
         }
 
         private void OnWindowClosed(object sender, EventArgs e)
