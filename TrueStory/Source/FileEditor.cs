@@ -52,6 +52,8 @@ namespace TrueStory
             textBox = _window.FileEditorTextBox;
             infoBar = _window.FileEditorInfoBarLabel;
 
+            _window.UndoMenuAction.Click += OnMenuUndo;
+            _window.RedoMenuAction.Click += OnMenuRedo;
             _window.CutMenuAction.Click += OnMenuCut;
             _window.CopyMenuAction.Click += OnMenuCopy;
             _window.PasteMenuAction.Click += OnMenuPaste;
@@ -71,6 +73,16 @@ namespace TrueStory
 
             UpdateEditMenu();
             UpdateToolsMenu();
+        }
+
+        private void OnMenuRedo(object sender, RoutedEventArgs e)
+        {
+            DoRedo();
+        }
+
+        private void OnMenuUndo(object sender, RoutedEventArgs e)
+        {
+            DoUndo();
         }
 
         private void OnTextSizeChanged(int size)
@@ -323,6 +335,22 @@ namespace TrueStory
 
         }
 
+        void DoUndo()
+        {
+            if(textBox.CanUndo)
+            {
+                textBox.Undo();
+            }
+        }
+
+        void DoRedo()
+        {
+            if(textBox.CanRedo)
+            {
+                textBox.Redo();
+            }
+        }
+
         void OnFileContentsCopy(object sender, DataObjectCopyingEventArgs e)
         {
             bool isText = e.DataObject.GetDataPresent(DataFormats.UnicodeText, true);
@@ -374,6 +402,8 @@ namespace TrueStory
 
         void OnTextBoxTextChanged(object sender, TextChangedEventArgs e)
         {
+            UpdateEditMenu();
+            
             if (ignoreChanges) { return; }
 
             //Utils.Log("----------------------------------------------------");
@@ -540,6 +570,8 @@ namespace TrueStory
             if (loaded)
             {
                 window.EditMenu.IsEnabled = true;
+                window.UndoMenuAction.IsEnabled = textBox.CanUndo;
+                window.RedoMenuAction.IsEnabled = textBox.CanRedo;
                 window.CutMenuAction.IsEnabled = (textBox.SelectionLength > 0);
                 window.CopyMenuAction.IsEnabled = (textBox.SelectionLength > 0);
                 window.PasteMenuAction.IsEnabled = (SharedClipboard.Content != null);
@@ -602,6 +634,22 @@ namespace TrueStory
             if (loaded)
             {
                 DoGoto();
+            }
+        }
+
+        internal void OnShortcutUndo()
+        {
+            if(loaded)
+            {
+                DoUndo();
+            }
+        }
+
+        internal void OnShortcutRedo()
+        {
+            if(loaded)
+            {
+                DoRedo();
             }
         }
     }

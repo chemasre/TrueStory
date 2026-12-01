@@ -67,6 +67,8 @@ namespace TrueStory
         public static RoutedCommand ShortcutSaveFile = new RoutedCommand();
         public static RoutedCommand ShortcutEnlargeText = new RoutedCommand();
         public static RoutedCommand ShortcutReduceText = new RoutedCommand();
+        public static RoutedCommand ShortcutUndo = new RoutedCommand();
+        public static RoutedCommand ShortcutRedo = new RoutedCommand();
         public static RoutedCommand ShortcutCopy = new RoutedCommand();
         public static RoutedCommand ShortcutCut = new RoutedCommand();
         public static RoutedCommand ShortcutPaste = new RoutedCommand();
@@ -122,6 +124,8 @@ namespace TrueStory
             ShortcutEnlargeText.InputGestures.Add(new KeyGesture(Key.Add, ModifierKeys.Control));
             ShortcutReduceText.InputGestures.Add(new KeyGesture(Key.OemMinus, ModifierKeys.Control));
             ShortcutReduceText.InputGestures.Add(new KeyGesture(Key.Subtract, ModifierKeys.Control));
+            ShortcutUndo.InputGestures.Add(new KeyGesture(Key.Z, ModifierKeys.Control));
+            ShortcutRedo.InputGestures.Add(new KeyGesture(Key.Y, ModifierKeys.Control));
             ShortcutCopy.InputGestures.Add(new KeyGesture(Key.C, ModifierKeys.Control));
             ShortcutCut.InputGestures.Add(new KeyGesture(Key.X, ModifierKeys.Control));
             ShortcutPaste.InputGestures.Add(new KeyGesture(Key.V, ModifierKeys.Control));
@@ -942,6 +946,16 @@ namespace TrueStory
             if (ignoreUIevents) { return; }
 
             themes.DarkMode = false;
+        }
+
+        private void OnShortcutUndo(object sender, RoutedEventArgs e)
+        {
+            fileEditor.OnShortcutUndo();
+        }
+
+        private void OnShortcutRedo(object sender, RoutedEventArgs e)
+        {
+            fileEditor.OnShortcutRedo();
         }
 
         private void OnShortcutCopy(object sender, RoutedEventArgs e)

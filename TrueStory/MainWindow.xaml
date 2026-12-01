@@ -24,6 +24,9 @@
                 <MenuItem x:Name="SaveFileMenuAction" Header="Guardar" Click="OnMenuSaveFile" InputGestureText="Ctrl+S"/>
             </MenuItem>
             <MenuItem x:Name="EditMenu" Header="Edición" Background="{DynamicResource TrueEditorMenu}" Padding="{DynamicResource TrueStoryTabItemPadding}" BorderThickness="0,0,0,0">
+                <MenuItem x:Name="UndoMenuAction" Header="Deshacer" InputGestureText="Ctrl+Z"/>
+                <MenuItem x:Name="RedoMenuAction" Header="Rehacer" InputGestureText="Ctrl+Y"/>
+                <Separator/>
                 <MenuItem x:Name="CutMenuAction" Header="Cortar" InputGestureText="Ctrl+X"/>
                 <MenuItem x:Name="CopyMenuAction" Header="Copiar" InputGestureText="Ctrl+C"/>
                 <MenuItem x:Name="PasteMenuAction" Header="Pegar" InputGestureText="Ctrl+V"/>
@@ -94,6 +97,8 @@
         <CommandBinding Command="{x:Static local:MainWindow.ShortcutNewFile}" Executed="OnShortcutNewFile"/>
         <CommandBinding Command="{x:Static local:MainWindow.ShortcutEnlargeText}" Executed="OnShortcutEnlargeText"/>
         <CommandBinding Command="{x:Static local:MainWindow.ShortcutReduceText}" Executed="OnShortcutReduceText"/>
+        <CommandBinding Command="{x:Static local:MainWindow.ShortcutUndo}" Executed="OnShortcutUndo"/>
+        <CommandBinding Command="{x:Static local:MainWindow.ShortcutRedo}" Executed="OnShortcutRedo"/>
         <CommandBinding Command="{x:Static local:MainWindow.ShortcutCopy}" Executed="OnShortcutCopy"/>
         <CommandBinding Command="{x:Static local:MainWindow.ShortcutCut}" Executed="OnShortcutCut"/>
         <CommandBinding Command="{x:Static local:MainWindow.ShortcutPaste}" Executed="OnShortcutPaste"/>
