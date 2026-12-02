@@ -4,9 +4,9 @@
     {
         public const int Major = 0;
         public const int Minor = 14;
-        public const int Patch = 2;
+        public const int Patch = 3;
 
-        public const string Alias = "Repetir búsqueda";
+        public const string Alias = "Numeración de líneas";
 
         public static string GetVersion(bool includeAlias = true)
         {
