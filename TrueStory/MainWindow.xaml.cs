@@ -112,6 +112,7 @@ namespace TrueStory
 
             ignoreUIevents = true;
             DarkModeCheckableAction.IsChecked = (settings.GetInt("DarkMode") != 0);
+            ShowLineNumbersCheckableAction.IsChecked = (settings.GetInt("ShowLineNumbers", 1) != 0);
             ignoreUIevents = false;
 
             themes = new(this);
@@ -303,6 +304,7 @@ namespace TrueStory
                 CommandConsoleTextBox.Visibility = Visibility.Visible;
                 FileMenu.IsEnabled = false;
                 ViewMenu.IsEnabled = true;
+                ShowLineNumbersCheckableAction.IsEnabled = false;
                 EnlargeTextAction.IsEnabled = false;
                 ReduceTextAction.IsEnabled = false;
                 ResetTextAction.IsEnabled = false;
@@ -327,6 +329,7 @@ namespace TrueStory
                 DeleteFileOrFolderMenuAction.IsEnabled = false;
                 RenameFileOrFolderMenuAction.IsEnabled = false;
                 ViewMenu.IsEnabled = true;
+                ShowLineNumbersCheckableAction.IsEnabled = false;
                 EnlargeTextAction.IsEnabled = true;
                 ReduceTextAction.IsEnabled = true;
                 ResetTextAction.IsEnabled = true;
@@ -350,6 +353,7 @@ namespace TrueStory
                 DeleteFileOrFolderMenuAction.IsEnabled = true;
                 RenameFileOrFolderMenuAction.IsEnabled = true;
                 ViewMenu.IsEnabled = true;
+                ShowLineNumbersCheckableAction.IsEnabled = true;
                 EnlargeTextAction.IsEnabled = true;
                 ReduceTextAction.IsEnabled = true;
                 ResetTextAction.IsEnabled = true;
@@ -373,6 +377,7 @@ namespace TrueStory
                 DeleteFileOrFolderMenuAction.IsEnabled = true;
                 RenameFileOrFolderMenuAction.IsEnabled = true;
                 ViewMenu.IsEnabled = true;
+                ShowLineNumbersCheckableAction.IsEnabled = true;
                 EnlargeTextAction.IsEnabled = true;
                 ReduceTextAction.IsEnabled = true;
                 ResetTextAction.IsEnabled = true;
@@ -398,6 +403,7 @@ namespace TrueStory
                 EditMenu.IsEnabled = false;
                 LLMMenu.IsEnabled = false;
                 ViewMenu.IsEnabled = true;
+                ShowLineNumbersCheckableAction.IsEnabled = false;
                 EnlargeTextAction.IsEnabled = true;
                 ReduceTextAction.IsEnabled = true;
                 ResetTextAction.IsEnabled = true;
@@ -956,6 +962,20 @@ namespace TrueStory
             themes.DarkMode = false;
         }
 
+        private void OnMenuShowLineNumbersChecked(object sender, RoutedEventArgs e)
+        {
+            if (ignoreUIevents) { return; }
+
+            fileEditor.ShowLineNumbers = true;
+        }
+
+        private void OnMenuShowLineNumbersUnchecked(object sender, RoutedEventArgs e)
+        {
+            if (ignoreUIevents) { return; }
+
+            fileEditor.ShowLineNumbers = false;
+        }
+
         private void OnShortcutUndo(object sender, RoutedEventArgs e)
         {
             fileEditor.OnShortcutUndo();
@@ -1023,5 +1043,7 @@ namespace TrueStory
             story.AddLanguageModelChat(story.Header.assistant.contextualQuery2.query + "\n" + "\"" + FileEditorTextBox.SelectedText + "\"");
 
         }
+
+
     }
 }

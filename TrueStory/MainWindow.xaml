@@ -36,11 +36,13 @@
                 <MenuItem x:Name="GotoLineMenuAction" Header="Ir a línea..." InputGestureText="Ctrl+G"/>
             </MenuItem>
             <MenuItem x:Name="ViewMenu" Header="Ver" Background="{DynamicResource TrueEditorMenu}" Padding="{DynamicResource TrueStoryTabItemPadding}" BorderThickness="0,0,0,0">
+                <MenuItem x:Name="DarkModeCheckableAction" Header="Tema oscuro" IsCheckable="True" Checked="OnMenuDarkModeChecked" Unchecked="OnMenuDarkModeUnchecked"/>
+                <Separator/>
                 <MenuItem x:Name="EnlargeTextAction" Header="Agrandar texto" InputGestureText="Ctrl +"/>
                 <MenuItem x:Name="ReduceTextAction" Header="Reducir texto" InputGestureText="Ctrl -"/>
                 <MenuItem x:Name="ResetTextAction" Header="Restablecer tamaño de texto"/>
                 <Separator/>
-                <MenuItem x:Name="DarkModeCheckableAction" Header="Tema oscuro" IsCheckable="True" Checked="OnMenuDarkModeChecked" Unchecked="OnMenuDarkModeUnchecked"/>
+                <MenuItem x:Name="ShowLineNumbersCheckableAction" Header="Mostrar números de línea" IsCheckable="True" Checked="OnMenuShowLineNumbersChecked" Unchecked="OnMenuShowLineNumbersUnchecked"/>
             </MenuItem>
             <MenuItem x:Name="ConsoleMenu" Header="Consola" Background="{DynamicResource TrueEditorMenu}" Padding="{DynamicResource TrueStoryTabItemPadding}" BorderThickness="0,0,0,0">
                 <MenuItem x:Name="ConsolePresetCommand1Action" Header="Comando predefinido 1"/>

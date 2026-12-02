@@ -13,6 +13,16 @@ namespace TrueStory
         public TextBox TextBox { get { return textBox; } }
         public bool IsFileLoaded { get { return loaded; } }
         public string LoadedFilePath { get { return loadedFilePath; } }
+        public bool ShowLineNumbers
+        {
+            set
+            {
+                window.Settings.SetInt("ShowLineNumbers", value ? 1 : 0);
+                lineNumbersEnabled = value;
+                UpdateLineNumbers();
+            }
+        }
+
 
         public struct ContentChange
         {
@@ -41,6 +51,7 @@ namespace TrueStory
         string? lastSearch;
         bool lastSearchIsCaseSensitive;
 
+        bool lineNumbersEnabled;
         int lineNumbersPreviousCount;
         StringBuilder lineNumbersStringBuilder;
 
@@ -79,7 +90,9 @@ namespace TrueStory
 
             lastSearch = null;
             lastSearchIsCaseSensitive = false;
-
+            
+            lineNumbersEnabled = (window.Settings.GetInt("ShowLineNumbers", 1) != 0);
+            UpdateLineNumbers();
             lineNumbersStringBuilder = new();
             lineNumbersPreviousCount = 0;
 
@@ -192,7 +205,7 @@ namespace TrueStory
 
         void UpdateLineNumbers(bool forceUpdate = false)
         {
-            if (loaded)
+            if (loaded && lineNumbersEnabled)
             {
                 if (lineNumbersPreviousCount != textBox.LineCount || forceUpdate)
                 {
