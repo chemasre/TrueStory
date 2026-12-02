@@ -102,8 +102,9 @@ namespace TrueStory
                         textBox.Dispatcher.Invoke(
                             () =>
                             {
-                                textBox.AppendText(new string(buffer, 0, readed));
-                                textBox.CaretIndex += readed;
+                                string s = new string(buffer, 0, readed);
+                                textBox.AppendText(s);
+                                textBox.CaretIndex += s.Length;
 
                             });
                     }

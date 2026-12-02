@@ -4,9 +4,9 @@
     {
         public const int Major = 0;
         public const int Minor = 14;
-        public const int Patch = 5;
+        public const int Patch = 6;
 
-        public const string Alias = "Tabulador inverso multilínea";
+        public const string Alias = "Arreglado borrado de comando de consola";
 
         public static string GetVersion(bool includeAlias = true)
         {
