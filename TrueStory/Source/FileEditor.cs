@@ -199,7 +199,7 @@ namespace TrueStory
                     lineNumbersStringBuilder.Clear();
                     for (int i = 0; i < textBox.LineCount; i++)
                     {
-                        lineNumbersStringBuilder.AppendLine(i.ToString());
+                        lineNumbersStringBuilder.AppendLine((i + 1).ToString());
                     }
 
                     lineNumbersTextBox.Text = lineNumbersStringBuilder.ToString();

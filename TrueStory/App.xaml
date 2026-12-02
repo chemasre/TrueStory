@@ -24,6 +24,9 @@
         <SolidColorBrush x:Key="DarkMode_TrueStoryResizableBorder" Color="#FF423737"/>
         <SolidColorBrush x:Key="DarkMode_TrueStoryEditableText" Color="#FFB8EA97"/>
         <SolidColorBrush x:Key="DarkMode_TrueEditorWindowBackground" Color="#FF120C06"/>
+        <SolidColorBrush x:Key="DarkMode_TrueEditorLineNumbersText" Color="#19B8EA97"/>
+        <SolidColorBrush x:Key="DarkMode_TrueEditorLineNumbersBackground" Color="#FF1A1D1A"/>
+
 
         <SolidColorBrush x:Key="LightMode_TrueEditorButtonNeutral" Color="#FF7CE1FB"/>
         <SolidColorBrush x:Key="LightMode_TrueEditorButtonAccept" Color="#FFCFFF6D"/>
@@ -44,6 +47,8 @@
         <SolidColorBrush x:Key="LightMode_TrueStoryResizableBorder" Color="#FFFFB76D"/>
         <SolidColorBrush x:Key="LightMode_TrueStoryEditableText" Color="#FF0B0E09"/>
         <SolidColorBrush x:Key="LightMode_TrueEditorWindowBackground"  Color="#FFF7AD53"/>
+        <SolidColorBrush x:Key="LightMode_TrueEditorLineNumbersText" Color="#4C0B0E09"/>
+        <SolidColorBrush x:Key="LightMode_TrueEditorLineNumbersBackground" Color="#FFB6CEAF"/>
 
         <SolidColorBrush x:Key="TrueEditorButtonNeutral" Color="#FF7CE1FB"/>
         <SolidColorBrush x:Key="TrueEditorButtonAccept" Color="#FFCFFF6D"/>
@@ -68,6 +73,9 @@
         <FontFamily x:Key="TrueStoryFont">pack://application:,,,/Resources/Fonts/#IBM Plex Sans</FontFamily>
         <FontFamily x:Key="TrueStoryCodeFont">pack://application:,,,/Resources/Fonts/#IBM Plex Mono</FontFamily>
         <SolidColorBrush x:Key="TrueEditorWindowBackground" Color="#FFF7AD53"/>
+        <SolidColorBrush x:Key="TrueEditorLineNumbersText" Color="#4C0B0E09"/>
+        <SolidColorBrush x:Key="TrueEditorLineNumbersBackground" Color="#FFB6CEAF"/>
+
 
         <Style TargetType="MenuItem">
             <Setter Property="Background" Value="{DynamicResource TrueEditorMenu}" />
