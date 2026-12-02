@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
@@ -232,6 +233,11 @@ namespace TrueStory
             fileEditor.Unload();
 
             SetUIState(UIState.StoryNoSelection);
+        }
+
+        private void OnEditorTextBoxScrollChanged(object sender, ScrollChangedEventArgs e)
+        {
+            fileEditor.OnScrollChanged(e.VerticalOffset);
         }
 
         private void OnShortcutSaveFile(object sender, ExecutedRoutedEventArgs e)

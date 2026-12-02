@@ -1,4 +1,5 @@
 ﻿using System.Diagnostics;
+using System.Text;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -26,6 +27,7 @@ namespace TrueStory
 
         MainWindow window;
         TextBox textBox;
+        TextBox lineNumbersTextBox;
 
         Label infoBar;
 
@@ -39,6 +41,9 @@ namespace TrueStory
         string? lastSearch;
         bool lastSearchIsCaseSensitive;
 
+        int lineNumbersPreviousCount;
+        StringBuilder lineNumbersStringBuilder;
+
         public FileEditor(MainWindow _window)
         {
             DataObject.AddPastingHandler(_window.FileEditorTextBox, OnFileContentsPaste);
@@ -51,6 +56,7 @@ namespace TrueStory
             _window.FileEditorTextBox.SelectionChanged += OnSelectionChanged;
 
             textBox = _window.FileEditorTextBox;
+            lineNumbersTextBox = _window.FileEditorLineNumbersTextBox;
             infoBar = _window.FileEditorInfoBarLabel;
 
             _window.UndoMenuAction.Click += OnMenuUndo;
@@ -63,6 +69,7 @@ namespace TrueStory
             _window.GotoLineMenuAction.Click += OnMenuGotoLine;
 
             _window.FileEditorTextBox.FontSize = _window.TextSize;
+            _window.FileEditorLineNumbersTextBox.FontSize = _window.TextSize;
             _window.OnTextSizeChanged += OnTextSizeChanged;
 
             window = _window;
@@ -73,8 +80,11 @@ namespace TrueStory
             lastSearch = null;
             lastSearchIsCaseSensitive = false;
 
-            UpdateInfoBar();
+            lineNumbersStringBuilder = new();
+            lineNumbersPreviousCount = 0;
 
+            UpdateInfoBar();
+            UpdateLineNumbers();
 
             UpdateEditMenu();
             UpdateToolsMenu();
@@ -93,6 +103,7 @@ namespace TrueStory
         private void OnTextSizeChanged(int size)
         {
             textBox.FontSize = size;
+            lineNumbersTextBox.FontSize = size;
         }
 
         private void OnMenuFind(object sender, RoutedEventArgs e)
@@ -142,6 +153,7 @@ namespace TrueStory
             loaded = true;
 
             UpdateInfoBar();
+            UpdateLineNumbers(true);
             UpdateEditMenu();
             UpdateToolsMenu();
         }
@@ -157,6 +169,7 @@ namespace TrueStory
             loaded = false;
 
             UpdateInfoBar();
+            UpdateLineNumbers();
             UpdateEditMenu();
             UpdateToolsMenu();
         }
@@ -175,6 +188,37 @@ namespace TrueStory
             {
                 infoBar.Content = "Barra de información";
             }
+        }
+
+        void UpdateLineNumbers(bool forceUpdate = false)
+        {
+            if (loaded)
+            {
+                if (lineNumbersPreviousCount != textBox.LineCount || forceUpdate)
+                {
+                    lineNumbersStringBuilder.Clear();
+                    for (int i = 0; i < textBox.LineCount; i++)
+                    {
+                        lineNumbersStringBuilder.AppendLine(i.ToString());
+                    }
+
+                    lineNumbersTextBox.Text = lineNumbersStringBuilder.ToString();
+                    lineNumbersTextBox.ScrollToVerticalOffset(textBox.VerticalOffset);
+
+                    lineNumbersPreviousCount = textBox.LineCount;
+                }
+
+
+                lineNumbersTextBox.Visibility = Visibility.Visible;
+                lineNumbersTextBox.BorderThickness = new(1, 1, 0, 1);
+                textBox.BorderThickness = new(0, 1, 1, 1);
+            }
+            else
+            {
+                lineNumbersTextBox.Visibility = Visibility.Collapsed;
+                textBox.BorderThickness = new(1, 1, 1, 1);
+            }
+
         }
 
         void DoCopyOrCut(bool isCut)
@@ -448,42 +492,47 @@ namespace TrueStory
         void OnTextBoxTextChanged(object sender, TextChangedEventArgs e)
         {
             UpdateEditMenu();
-            
-            if (ignoreChanges) { return; }
 
-            //Utils.Log("----------------------------------------------------");
 
-            foreach (TextChange c in e.Changes)
+            if (!ignoreChanges)
             {
-                // Utils.Log("Text changed at " + c.Offset + ": added length " + c.AddedLength + ", removed length " + c.RemovedLength);
-            }
+                //Utils.Log("----------------------------------------------------");
 
-            Debug.Assert(e.Changes.Count == 1);
-
-            if (e.Changes.Count == 1)
-            {
-                TextChange c = e.Changes.First();
-                string text = "";
-                if (c.AddedLength > 0)
+                foreach (TextChange c in e.Changes)
                 {
-                    text = textBox.Text.Substring(c.Offset, c.AddedLength);
+                    // Utils.Log("Text changed at " + c.Offset + ": added length " + c.AddedLength + ", removed length " + c.RemovedLength);
                 }
 
-                ContentChange cc = new();
-                cc.Offset = c.Offset;
-                cc.Added = c.AddedLength;
-                cc.AddedText = text;
-                cc.Removed = c.RemovedLength;
+                Debug.Assert(e.Changes.Count == 1);
 
-                long time = DateTimeOffset.Now.ToUnixTimeMilliseconds();
-                cc.DeltaTime = time - lastChangeTime;
+                if (e.Changes.Count == 1)
+                {
+                    TextChange c = e.Changes.First();
+                    string text = "";
+                    if (c.AddedLength > 0)
+                    {
+                        text = textBox.Text.Substring(c.Offset, c.AddedLength);
+                    }
 
-                lastChangeTime = time;
+                    ContentChange cc = new();
+                    cc.Offset = c.Offset;
+                    cc.Added = c.AddedLength;
+                    cc.AddedText = text;
+                    cc.Removed = c.RemovedLength;
 
-                Utils.Log("Change Offset:" + cc.Offset + " Added: " + cc.Added + " Removed: " + cc.Removed + " Text: " + cc.AddedText);
+                    long time = DateTimeOffset.Now.ToUnixTimeMilliseconds();
+                    cc.DeltaTime = time - lastChangeTime;
 
-                OnContentsChanged?.Invoke(cc);
+                    lastChangeTime = time;
+
+                    Utils.Log("Change Offset:" + cc.Offset + " Added: " + cc.Added + " Removed: " + cc.Removed + " Text: " + cc.AddedText);
+
+                    OnContentsChanged?.Invoke(cc);
+                }
             }
+
+            UpdateLineNumbers();
+
 
 
         }
@@ -641,6 +690,11 @@ namespace TrueStory
                 window.LLMContextualQuestion1Action.IsEnabled = false;
                 window.LLMContextualQuestion2Action.IsEnabled = false;
             }
+        }
+
+        internal void OnScrollChanged(double verticalOffset)
+        {
+            lineNumbersTextBox.ScrollToVerticalOffset(verticalOffset);
         }
 
         internal void OnShortcutCopy()
