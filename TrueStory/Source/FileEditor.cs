@@ -550,24 +550,38 @@ namespace TrueStory
 
         }
 
-        void OnKeyDown(object sender, KeyEventArgs e)
+        void DoRemoveTabSpacesAt(int position)
         {
-            if (e.Key == Key.Tab)
+            ignoreChanges = true;
+
+            string part1 = textBox.Text.Substring(0, position);
+            string part2 = textBox.Text.Substring(position);
+
+            int i = 0;
+            int countSpaces = 0;
+            bool nonSpaceFound = false;
+            while(i < Constants.tabAsSpaces.Length && i < part2.Length && !nonSpaceFound)
             {
-                int p = textBox.CaretIndex;
+                if(part2[i] == ' ')
+                {   countSpaces ++;
+                    i ++;
+                }
+                else { nonSpaceFound = true; }
+            }
 
-                double previousScrollOffset = textBox.VerticalOffset;
+            part2 = part2.Substring(countSpaces);
 
-                ignoreChanges = true;
-                textBox.Text = textBox.Text.Insert(p, Constants.tabAsSpaces);
-                textBox.CaretIndex = p + Constants.tabAsSpaces.Length;
-                ignoreChanges = false;
+            textBox.Text = part1 + part2;
 
+            ignoreChanges = false;
+
+            if(countSpaces > 0)
+            {
                 ContentChange c = new();
-                c.Offset = p;
-                c.Added = Constants.tabAsSpaces.Length;
-                c.AddedText = Constants.tabAsSpaces;
-                c.Removed = 0;
+                c.Offset = position;
+                c.Added = 0;
+                c.AddedText = "";
+                c.Removed = countSpaces;
                 long time = DateTimeOffset.Now.ToUnixTimeMilliseconds();
                 c.DeltaTime = time - lastChangeTime;
 
@@ -576,6 +590,75 @@ namespace TrueStory
                 Utils.Log("Change Offset:" + c.Offset + " Added: " + c.Added + " Removed: " + c.Removed + " Text: " + c.AddedText);
 
                 OnContentsChanged?.Invoke(c);
+            }
+
+        }
+
+        void DoAddTabSpacesAt(int position)
+        {
+            ignoreChanges = true;
+            textBox.Text = textBox.Text.Insert(position, Constants.tabAsSpaces);
+            textBox.CaretIndex = position + Constants.tabAsSpaces.Length;
+            ignoreChanges = false;
+
+            ContentChange c = new();
+            c.Offset = position;
+            c.Added = Constants.tabAsSpaces.Length;
+            c.AddedText = Constants.tabAsSpaces;
+            c.Removed = 0;
+            long time = DateTimeOffset.Now.ToUnixTimeMilliseconds();
+            c.DeltaTime = time - lastChangeTime;
+
+            lastChangeTime = time;
+
+            Utils.Log("Change Offset:" + c.Offset + " Added: " + c.Added + " Removed: " + c.Removed + " Text: " + c.AddedText);
+
+            OnContentsChanged?.Invoke(c);
+        }
+
+        void OnKeyDown(object sender, KeyEventArgs e)
+        {
+            if (e.Key == Key.Tab)
+            {
+                bool isRemove = (e.KeyboardDevice.IsKeyDown(Key.LeftShift) || e.KeyboardDevice.IsKeyDown(Key.RightShift));
+
+                double previousScrollOffset = textBox.VerticalOffset;
+
+                if(textBox.SelectionLength > 0)
+                {
+                    int startLine = textBox.GetLineIndexFromCharacterIndex(textBox.SelectionStart);
+                    int endLine = textBox.GetLineIndexFromCharacterIndex(textBox.SelectionStart + textBox.SelectionLength);
+
+                    for(int line = startLine; line <= endLine; line ++)
+                    {
+                        int lineStart = textBox.GetCharacterIndexFromLineIndex(line);
+
+                        if(isRemove) { DoRemoveTabSpacesAt(lineStart); }
+                        else { DoAddTabSpacesAt(lineStart); }
+
+                    }
+
+                    int startIndex = textBox.GetCharacterIndexFromLineIndex(startLine);
+                    int lastLineLength = textBox.GetLineLength(endLine);
+                    int endLineIndex = textBox.GetCharacterIndexFromLineIndex(endLine);
+
+                    int newLineLength = Environment.NewLine.Length;
+                    if(lastLineLength >= newLineLength)
+                    {
+                        string newLineCandidate = textBox.Text.Substring(endLineIndex + lastLineLength - newLineLength, newLineLength);
+
+                        if(newLineCandidate == Environment.NewLine)
+                        {
+                            lastLineLength -= newLineLength;
+                        }
+                    }
+
+                    textBox.Select(startIndex, (endLineIndex + lastLineLength) - startIndex);
+                }
+                else
+                {
+                    DoAddTabSpacesAt(textBox.CaretIndex);
+                }
 
                 // It seems that GetLineText can throw an System.ExecutionEngineException
                 // if you execute the code to move the scroll before invoking OnContentsChanged,
@@ -585,7 +668,7 @@ namespace TrueStory
 
                 e.Handled = true;
             }
-            if (e.Key == Key.Return)
+            else if (e.Key == Key.Return)
             {
                 // Utils.Log("Detected return");
 
