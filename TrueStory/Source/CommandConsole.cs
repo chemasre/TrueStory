@@ -260,6 +260,7 @@ namespace TrueStory
 
             _window.CommandConsoleTextBox.PreviewKeyDown += OnKeyDown;
             _window.CommandConsoleTextBox.PreviewTextInput += OnTextInput;
+            _window.CommandConsoleTextBox.PreviewMouseDown += OnMouseDown;
 
             _window.CommandConsoleTextBox.IsReadOnly = true;
 
@@ -278,6 +279,12 @@ namespace TrueStory
             Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
             encoding = Encoding.GetEncoding(CultureInfo.CurrentCulture.TextInfo.OEMCodePage);
 
+        }
+
+        private void OnMouseDown(object sender, MouseButtonEventArgs e)
+        {
+            textBox.Focus();
+            e.Handled = true;
         }
 
         private void OnPresetCommand3(object sender, RoutedEventArgs e)
