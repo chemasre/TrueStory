@@ -252,6 +252,7 @@ namespace TrueStory
             _window.ConsolePresetCommand1Action.Click += OnPresetCommand1;
             _window.ConsolePresetCommand2Action.Click += OnPresetCommand2;
             _window.ConsolePresetCommand3Action.Click += OnPresetCommand3;
+            _window.ConsoleClearAction.Click += OnClear;
 
             DataObject.AddPastingHandler(_window.CommandConsoleTextBox, OnFileContentsPaste);
             DataObject.AddCopyingHandler(_window.CommandConsoleTextBox, OnFileContentsCopy);
@@ -281,10 +282,17 @@ namespace TrueStory
 
         }
 
+
         private void OnMouseDown(object sender, MouseButtonEventArgs e)
         {
             textBox.Focus();
             e.Handled = true;
+        }
+
+        private void OnClear(object sender, RoutedEventArgs e)
+        {
+            command.Clear();
+            textBox.Clear();
         }
 
         private void OnPresetCommand3(object sender, RoutedEventArgs e)
@@ -337,12 +345,9 @@ namespace TrueStory
         {
             Debug.Assert(process != null);
 
-            textBox.CaretIndex -= commandText.Length;
-
+            textBox.CaretIndex -= command.Length;
             int previousCaret = textBox.CaretIndex;
-
             textBox.Text = textBox.Text.Substring(0, textBox.CaretIndex);
-
             textBox.CaretIndex = previousCaret;
 
             //textBox.AppendText(Environment.NewLine);

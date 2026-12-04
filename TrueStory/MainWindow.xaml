@@ -45,6 +45,8 @@
                 <MenuItem x:Name="ShowLineNumbersCheckableAction" Header="Mostrar números de línea" IsCheckable="True" Checked="OnMenuShowLineNumbersChecked" Unchecked="OnMenuShowLineNumbersUnchecked"/>
             </MenuItem>
             <MenuItem x:Name="ConsoleMenu" Header="Consola" Background="{DynamicResource TrueEditorMenu}" Padding="{DynamicResource TrueStoryTabItemPadding}" BorderThickness="0,0,0,0">
+                <MenuItem x:Name="ConsoleClearAction" Header="Limpiar"/>
+                <Separator x:Name="ConsoleMenuSeparator"/>
                 <MenuItem x:Name="ConsolePresetCommand1Action" Header="Comando predefinido 1"/>
                 <MenuItem x:Name="ConsolePresetCommand2Action" Header="Comando predefinido 2"/>
                 <MenuItem x:Name="ConsolePresetCommand3Action" Header="Comando predefinido 3"/>

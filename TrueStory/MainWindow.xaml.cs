@@ -282,7 +282,9 @@ namespace TrueStory
                 bool preset3Enabled = consoleEnabled && story.Header.commandConsole.commandPreset3.enabled;
                 bool somePresetEnabled = consoleEnabled && (preset1Enabled || preset2Enabled || preset3Enabled);
 
-                ConsoleMenu.Visibility = somePresetEnabled ? Visibility.Visible : Visibility.Collapsed;
+                ConsoleMenu.Visibility = consoleEnabled ? Visibility.Visible : Visibility.Collapsed;
+                ConsoleMenuSeparator.Visibility = somePresetEnabled ? Visibility.Visible : Visibility.Collapsed;
+
                 ConsolePresetCommand1Action.Visibility = preset1Enabled ? Visibility.Visible : Visibility.Collapsed;
                 ConsolePresetCommand2Action.Visibility = preset2Enabled ? Visibility.Visible : Visibility.Collapsed;
                 ConsolePresetCommand3Action.Visibility = preset3Enabled ? Visibility.Visible : Visibility.Collapsed;
