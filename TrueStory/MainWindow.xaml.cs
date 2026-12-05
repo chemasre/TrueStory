@@ -114,6 +114,7 @@ namespace TrueStory
             DarkModeCheckableAction.IsChecked = (settings.GetInt("DarkMode") != 0);
             ShowLineNumbersCheckableAction.IsChecked = (settings.GetInt("ShowLineNumbers", 1) != 0);
             ShowCurrentLineCheckableAction.IsChecked = (settings.GetInt("ShowCurrentLine", 1) != 0);
+            ShowMatchingBracketsCheckableAction.IsChecked = (settings.GetInt("ShowMatchingBrackets", 1) != 0);
             ignoreUIevents = false;
 
             themes = new(this);
@@ -309,6 +310,7 @@ namespace TrueStory
                 ViewMenu.IsEnabled = true;
                 ShowLineNumbersCheckableAction.IsEnabled = false;
                 ShowCurrentLineCheckableAction.IsEnabled = false;
+                ShowMatchingBracketsCheckableAction.IsEnabled = false;
                 EnlargeTextAction.IsEnabled = false;
                 ReduceTextAction.IsEnabled = false;
                 ResetTextAction.IsEnabled = false;
@@ -335,6 +337,7 @@ namespace TrueStory
                 ViewMenu.IsEnabled = true;
                 ShowLineNumbersCheckableAction.IsEnabled = false;
                 ShowCurrentLineCheckableAction.IsEnabled = false;
+                ShowMatchingBracketsCheckableAction.IsEnabled = false;
                 EnlargeTextAction.IsEnabled = true;
                 ReduceTextAction.IsEnabled = true;
                 ResetTextAction.IsEnabled = true;
@@ -360,6 +363,7 @@ namespace TrueStory
                 ViewMenu.IsEnabled = true;
                 ShowLineNumbersCheckableAction.IsEnabled = true;
                 ShowCurrentLineCheckableAction.IsEnabled = true;
+                ShowMatchingBracketsCheckableAction.IsEnabled = true;
                 EnlargeTextAction.IsEnabled = true;
                 ReduceTextAction.IsEnabled = true;
                 ResetTextAction.IsEnabled = true;
@@ -385,6 +389,7 @@ namespace TrueStory
                 ViewMenu.IsEnabled = true;
                 ShowLineNumbersCheckableAction.IsEnabled = true;
                 ShowCurrentLineCheckableAction.IsEnabled = true;
+                ShowMatchingBracketsCheckableAction.IsEnabled = true;
                 EnlargeTextAction.IsEnabled = true;
                 ReduceTextAction.IsEnabled = true;
                 ResetTextAction.IsEnabled = true;
@@ -412,6 +417,7 @@ namespace TrueStory
                 ViewMenu.IsEnabled = true;
                 ShowLineNumbersCheckableAction.IsEnabled = false;
                 ShowCurrentLineCheckableAction.IsEnabled = false;
+                ShowMatchingBracketsCheckableAction.IsEnabled = false;
                 EnlargeTextAction.IsEnabled = true;
                 ReduceTextAction.IsEnabled = true;
                 ResetTextAction.IsEnabled = true;
@@ -998,6 +1004,19 @@ namespace TrueStory
             fileEditor.ShowCurrentLine = false;
         }
 
+        private void OnMenuShowMatchingBracketsChecked(object sender, RoutedEventArgs e)
+        {
+            if (ignoreUIevents) { return; }
+
+            fileEditor.ShowMatchingBrackets = true;
+        }
+
+        private void OnMenuShowMatchingBracketsUnchecked(object sender, RoutedEventArgs e)
+        {
+            fileEditor.ShowMatchingBrackets = false;
+        }
+
+
         private void OnShortcutUndo(object sender, RoutedEventArgs e)
         {
             fileEditor.OnShortcutUndo();
@@ -1065,7 +1084,6 @@ namespace TrueStory
             story.AddLanguageModelChat(story.Header.assistant.contextualQuery2.query + "\n" + "\"" + FileEditorTextBox.SelectedText + "\"");
 
         }
-
 
     }
 }

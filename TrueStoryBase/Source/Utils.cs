@@ -157,5 +157,38 @@ namespace TrueStory
             return result;
         }
 
+        public static bool Clip(double clipLeft, double clipTop, double clipRight, double clipBottom, ref double x, ref double y, ref double w, ref double h)
+        {
+
+            if (y < clipTop)
+            {
+                double overflowTop = clipTop - y;
+                y += overflowTop;
+                h -= overflowTop;
+            }
+
+            if (y + h > clipBottom)
+            {
+                double overflowBottom = (y + h) - clipBottom;
+                h -= overflowBottom;
+            }
+
+            if (x < clipLeft)
+            {
+                double overflowLeft = clipLeft - x;
+                x += overflowLeft;
+                w -= overflowLeft;
+            }
+
+            if (x + w > clipRight)
+            {
+                double overflowRight = (x + w) - clipRight;
+                w -= overflowRight;
+            }
+
+            return (w > 0 && h > 0);
+
+        }
+
     }
 }

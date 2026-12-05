@@ -26,8 +26,8 @@
         <SolidColorBrush x:Key="DarkMode_TrueEditorWindowBackground" Color="#FF120C06"/>
         <SolidColorBrush x:Key="DarkMode_TrueEditorLineNumbersText" Color="#19B8EA97"/>
         <SolidColorBrush x:Key="DarkMode_TrueEditorLineNumbersBackground" Color="#FF1A1D1A"/>
-        <SolidColorBrush x:Key="DarkMode_TrueEditorCurrentLineBackground" Color="#1902D0D0"/>        
-        
+        <SolidColorBrush x:Key="DarkMode_TrueEditorCurrentLineBackground" Color="#1902D0D0"/>
+        <SolidColorBrush x:Key="DarkMode_TrueEditorMatchingBracketsBackground" Color="#26C0E005"/>
 
 
         <SolidColorBrush x:Key="LightMode_TrueEditorButtonNeutral" Color="#FF7CE1FB"/>
@@ -51,7 +51,8 @@
         <SolidColorBrush x:Key="LightMode_TrueEditorWindowBackground"  Color="#FFF7AD53"/>
         <SolidColorBrush x:Key="LightMode_TrueEditorLineNumbersText" Color="#4C0B0E09"/>
         <SolidColorBrush x:Key="LightMode_TrueEditorLineNumbersBackground" Color="#FFB6CEAF"/>
-        <SolidColorBrush x:Key="LightMode_TrueEditorCurrentLineBackground" Color="#1E003232"/>        
+        <SolidColorBrush x:Key="LightMode_TrueEditorCurrentLineBackground" Color="#1E003232"/>
+        <SolidColorBrush x:Key="LightMode_TrueEditorMatchingBracketsBackground" Color="#268E05E0"/>        
 
         <SolidColorBrush x:Key="TrueEditorButtonNeutral" Color="#FF7CE1FB"/>
         <SolidColorBrush x:Key="TrueEditorButtonAccept" Color="#FFCFFF6D"/>
@@ -79,6 +80,7 @@
         <SolidColorBrush x:Key="TrueEditorLineNumbersText" Color="#4C0B0E09"/>
         <SolidColorBrush x:Key="TrueEditorLineNumbersBackground" Color="#FFB6CEAF"/>
         <SolidColorBrush x:Key="TrueEditorCurrentLineBackground" Color="#1E003232"/>
+        <SolidColorBrush x:Key="TrueEditorMatchingBracketsBackground" Color="#268E05E0"/>
 
 
         <Style TargetType="MenuItem">

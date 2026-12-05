@@ -44,6 +44,7 @@
                 <Separator/>
                 <MenuItem x:Name="ShowLineNumbersCheckableAction" Header="Mostrar números de línea" IsCheckable="True" Checked="OnMenuShowLineNumbersChecked" Unchecked="OnMenuShowLineNumbersUnchecked"/>
                 <MenuItem x:Name="ShowCurrentLineCheckableAction" Header="Destacar línea actual" IsCheckable="True" Checked="OnMenuShowCurrentLineChecked" Unchecked="OnMenuShowCurrentLineUnchecked"/>
+                <MenuItem x:Name="ShowMatchingBracketsCheckableAction" Header="Destacar llaves y paréntesis" IsCheckable="True" Checked="OnMenuShowMatchingBracketsChecked" Unchecked="OnMenuShowMatchingBracketsUnchecked"/>
             </MenuItem>
             <MenuItem x:Name="ConsoleMenu" Header="Consola" Background="{DynamicResource TrueEditorMenu}" Padding="{DynamicResource TrueStoryTabItemPadding}" BorderThickness="0,0,0,0">
                 <MenuItem x:Name="ConsoleClearAction" Header="Limpiar"/>

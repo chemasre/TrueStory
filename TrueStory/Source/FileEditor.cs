@@ -37,6 +37,16 @@ namespace TrueStory
             }
         }
 
+        public bool ShowMatchingBrackets
+        {
+            set
+            {
+                window.Settings.SetInt("ShowMatchingBrackets", value ? 1 : 0);
+                matchingBracketsEnabled = value;
+                UpdateOverlay();
+            }
+        }
+
 
         public struct ContentChange
         {
@@ -73,6 +83,12 @@ namespace TrueStory
 
         bool currentLineEnabled;
         Rectangle overlayCurrentLine;
+
+        bool matchingBracketsEnabled;
+        Rectangle overlayMatchingBracketEnd;
+        Rectangle overlayMatchingBracketStart;
+
+        const double overlayEpsilon = 0.1;
 
         public FileEditor(MainWindow _window)
         {
@@ -127,6 +143,25 @@ namespace TrueStory
             overlayCurrentLine.IsHitTestVisible = false;
             overlayCurrentLine.Focusable = false;
             overlay.Children.Add(overlayCurrentLine);
+
+            matchingBracketsEnabled = (window.Settings.GetInt("ShowMatchingBrackets", 1) != 0);
+
+            overlayMatchingBracketStart = new();
+            overlayMatchingBracketStart.SetResourceReference(Rectangle.FillProperty, "TrueEditorMatchingBracketsBackground");
+            //overlayMatchingBracketStart.Fill = Brushes.Yellow;
+            overlayMatchingBracketStart.Stroke = null;
+            overlayMatchingBracketStart.IsHitTestVisible = false;
+            overlayMatchingBracketStart.Focusable = false;
+            overlay.Children.Add(overlayMatchingBracketStart);
+
+            overlayMatchingBracketEnd = new();
+            overlayMatchingBracketEnd.SetResourceReference(Rectangle.FillProperty, "TrueEditorMatchingBracketsBackground");
+            //overlayMatchingBracketEnd.Fill = Brushes.Yellow;
+            overlayMatchingBracketEnd.Stroke = null;
+            overlayMatchingBracketEnd.IsHitTestVisible = false;
+            overlayMatchingBracketEnd.Focusable = false;
+            overlay.Children.Add(overlayMatchingBracketEnd);
+
             UpdateOverlay();
 
             UpdateInfoBar();
@@ -827,103 +862,211 @@ namespace TrueStory
             }
         }
 
-        void UpdateOverlay()
+        Rect? OverlayGetClipRect()
         {
-            if (!loaded || !currentLineEnabled || textBox.SelectionLength > 0)
+            double clipTop;
+            double clipBottom;
+            double clipLeft;
+            double clipRight;
+
+            double scrollbarWidth;
+            double scrollbarHeight;
+
+            ScrollBar? verticalScrollBar = (ScrollBar?)Utils.FindChildRecursively(textBox,
+                (c) => (c as ScrollBar)?.Orientation == Orientation.Vertical);
+
+            ScrollBar? horizontalScrollBar = (ScrollBar?)Utils.FindChildRecursively(textBox,
+                (c) => (c as ScrollBar)?.Orientation == Orientation.Horizontal);
+
+            scrollbarWidth = (verticalScrollBar != null ? verticalScrollBar.ActualWidth : 0);
+            scrollbarHeight = (horizontalScrollBar != null ? horizontalScrollBar.ActualHeight : 0);
+
+            clipTop = titleLabel.ActualHeight;
+            clipBottom = overlay.ActualHeight - infoBar.ActualHeight - scrollbarHeight;
+            clipLeft = lineNumbersTextBox.ActualWidth;
+            clipRight = overlay.ActualWidth - scrollbarWidth;
+
+            if (clipLeft < clipRight && clipTop < clipBottom)
+            { return new(clipLeft, clipTop, clipRight - clipLeft, clipBottom - clipTop); }
+            else { return null; }
+        }
+
+        void OverlaySetVisibilityIfNeeded(Rectangle rectangle, Visibility visibility)
+        {
+            if(rectangle.Visibility != visibility) { rectangle.Visibility = visibility; }
+        }
+
+        void OverlayMatchRectIfNeeded(Rectangle rectangle, Rect rect)
+        {
+            if (Double.IsNaN(rectangle.Width) || Math.Abs(rectangle.Width - rect.Width) > overlayEpsilon) { rectangle.Width = rect.Width; }
+            if (Double.IsNaN(rectangle.Height) || Math.Abs(rectangle.Height - rect.Height) > overlayEpsilon) { rectangle.Height = rect.Height; }
+
+            Double left = Canvas.GetLeft(rectangle);
+            Double top = Canvas.GetTop(rectangle);
+            if (Double.IsNaN(left) || Math.Abs(left - rect.Left) > overlayEpsilon) { Canvas.SetLeft(rectangle, rect.Left); }
+            if (Double.IsNaN(top) || Math.Abs(top - rect.Top) > overlayEpsilon) { Canvas.SetTop(rectangle, rect.Top); }
+
+        }
+
+        void OverlayUpdateRectangle(Rectangle rectangle, Rect rect, Rect clipRect)
+        {
+            double elementTop;
+            double elementLeft;
+            double elementWidth;
+            double elementHeight;
+
+            Point rectangleTopLeft = new(rect.Left, rect.Top);
+            Point screenTopLeft = textBox.PointToScreen(rectangleTopLeft);
+            Point canvasTopLeft = overlay.PointFromScreen(screenTopLeft);
+
+            elementLeft = canvasTopLeft.X;
+            elementWidth = rect.Width;
+
+            elementTop = canvasTopLeft.Y;
+            elementHeight = rect.Height;
+
+            bool visible = Utils.Clip(clipRect.Left, clipRect.Top, clipRect.Right, clipRect.Bottom, ref elementLeft, ref elementTop, ref elementWidth, ref elementHeight);
+
+
+            if (visible)
             {
-                overlayCurrentLine.Visibility = Visibility.Collapsed;
+                OverlayMatchRectIfNeeded(rectangle, new Rect(elementLeft, elementTop, elementWidth, elementHeight));                
+                OverlaySetVisibilityIfNeeded(rectangle, Visibility.Visible);
             }
             else
             {
+                OverlaySetVisibilityIfNeeded(rectangle, Visibility.Collapsed);
+            }
+
+        }
+
+        void UpdateOverlay()
+        {
+            bool showCurrentLine = currentLineEnabled && loaded && textBox.SelectionLength == 0;
+            if (showCurrentLine)
+            {
                 int currentLine = textBox.GetLineIndexFromCharacterIndex(textBox.CaretIndex);
-                if (currentLine < textBox.GetFirstVisibleLineIndex() || currentLine > textBox.GetLastVisibleLineIndex())
+                showCurrentLine = (currentLine >= textBox.GetFirstVisibleLineIndex() && currentLine <= textBox.GetLastVisibleLineIndex());
+            }
+
+            bool showMatchingBrackets = matchingBracketsEnabled && loaded && textBox.SelectionLength == 0;
+            if (showMatchingBrackets)
+            {
+                showMatchingBrackets = (textBox.Text.Length > 2);
+            }
+
+            if (showMatchingBrackets)
+            {
+                int characterIndex = textBox.CaretIndex;
+                int characterCount = textBox.Text.Length;
+                char character = textBox.Text[characterIndex];
+                showMatchingBrackets = Constants.matchingBracketsStartCharacters.Contains(character) ||
+                                       Constants.matchingBracketsEndCharacters.Contains(character);
+
+                if (!showMatchingBrackets && characterIndex > 0)
                 {
-                    overlayCurrentLine.Visibility = Visibility.Collapsed;
+                    characterIndex--;
+                    character = textBox.Text[characterIndex];
+                    showMatchingBrackets = Constants.matchingBracketsStartCharacters.Contains(character) ||
+                                           Constants.matchingBracketsEndCharacters.Contains(character);
                 }
-                else
+            }
+
+            if (showCurrentLine || showMatchingBrackets)
+            {
+                Rect? clipRect = OverlayGetClipRect();
+
+                if (clipRect != null)
                 {
-                    double clipTop;
-                    double clipBottom;
-                    double clipLeft;
-                    double clipRight;
-
-                    double scrollbarWidth;
-                    double scrollbarHeight;
-
-                    ScrollBar? verticalScrollBar = (ScrollBar?)Utils.FindChildRecursively(textBox,
-                        (c) => (c as ScrollBar)?.Orientation == Orientation.Vertical);
-
-                    ScrollBar? horizontalScrollBar = (ScrollBar?)Utils.FindChildRecursively(textBox,
-                        (c) => (c as ScrollBar)?.Orientation == Orientation.Horizontal);
-
-                    scrollbarWidth = (verticalScrollBar != null ? verticalScrollBar.ActualWidth : 0);
-                    scrollbarHeight = (horizontalScrollBar != null ? horizontalScrollBar.ActualHeight : 0);
-
-                    clipTop = titleLabel.ActualHeight;
-                    clipBottom = overlay.ActualHeight - infoBar.ActualHeight - scrollbarHeight;
-                    clipLeft = lineNumbersTextBox.ActualWidth;
-                    clipRight = overlay.ActualWidth - scrollbarWidth;
-
-                    if (clipLeft < clipRight && clipTop < clipBottom)
+                    if (showCurrentLine)
                     {
-                        double elementTop;
-                        double elementLeft;
-                        double elementWidth;
-                        double elementHeight;
-
+                        int currentLine = textBox.GetLineIndexFromCharacterIndex(textBox.CaretIndex);
                         int currentLineCharIndex = textBox.GetCharacterIndexFromLineIndex(currentLine);
                         Rect currentLineRect = textBox.GetRectFromCharacterIndex(currentLineCharIndex);
 
-                        elementLeft = clipLeft;
-                        elementWidth = clipRight - clipLeft;
+                        currentLineRect.X = 0;
+                        currentLineRect.Width = clipRect.Value.Width;
 
-                        Point textBoxPoint = new(0, currentLineRect.Top);
-                        Point screenPoint = textBox.PointToScreen(textBoxPoint);
-                        Point canvasPoint = overlay.PointFromScreen(screenPoint);
+                        OverlayUpdateRectangle(overlayCurrentLine, currentLineRect, clipRect.Value);
+                    }
 
-                        elementTop = canvasPoint.Y;
-                        elementHeight = currentLineRect.Height;
-
-                        if (elementTop < clipTop)
+                    if (showMatchingBrackets)
+                    {
+                        int characterCount = textBox.Text.Length;
+                        int characterIndex = textBox.CaretIndex;
+                        char character = textBox.Text[characterIndex];
+                        if (!Constants.matchingBracketsStartCharacters.Contains(character) &&
+                           !Constants.matchingBracketsEndCharacters.Contains(character))
                         {
-                            double overflowTop = clipTop - elementTop;
-                            elementTop += overflowTop;
-                            elementHeight -= overflowTop;
+                            characterIndex--;
+                            character = textBox.Text[characterIndex];
                         }
 
-                        if (elementTop + elementHeight > clipBottom)
+                        bool isEnd = Constants.matchingBracketsEndCharacters.Contains(character);
+
+                        int balance = -1;
+                        int candidateIndex;
+
+                        if (isEnd)
                         {
-                            double overflowBottom = (elementTop + elementHeight) - clipBottom;
-                            elementHeight -= overflowBottom;
-                        }
+                            int endIndex = Array.FindIndex(Constants.matchingBracketsEndCharacters, (c) => c == character);
+                            char startCharacter = Constants.matchingBracketsStartCharacters[endIndex];
+                            char endCharacter = character;
 
-                        if (elementWidth > 0 && elementHeight > 0)
-                        {
-                            overlayCurrentLine.Width = elementWidth;
-                            overlayCurrentLine.Height = elementHeight;
+                            candidateIndex = characterIndex - 1;
+                            while (candidateIndex >= 0 && balance != 0)
+                            {
+                                char candidate = textBox.Text[candidateIndex];
+                                if (candidate == endCharacter) { balance--; }
+                                else if (candidate == startCharacter) { balance++; }
 
-                            Canvas.SetLeft(overlayCurrentLine, elementLeft);
-                            Canvas.SetTop(overlayCurrentLine, elementTop);
-
-                            overlayCurrentLine.Visibility = Visibility.Visible;
+                                if (balance != 0) { candidateIndex--; }
+                            }
                         }
                         else
                         {
-                            overlayCurrentLine.Visibility = Visibility.Collapsed;
+                            int startIndex = Array.FindIndex(Constants.matchingBracketsStartCharacters, (c) => c == character);
+                            char startCharacter = character;
+                            char endCharacter = Constants.matchingBracketsEndCharacters[startIndex];
+
+                            candidateIndex = characterIndex + 1;
+                            while (candidateIndex < characterCount && balance != 0)
+                            {
+                                char candidate = textBox.Text[candidateIndex];
+                                if (candidate == startCharacter) { balance--; }
+                                else if (candidate == endCharacter) { balance++; }
+
+                                if (balance != 0) { candidateIndex++; }
+                            }
                         }
 
-                    }
-                    else
-                    {
-                        overlayCurrentLine.Visibility = Visibility.Collapsed;
-                    }
+                        if (balance == 0)
+                        {
+                            Rect characterRect = textBox.GetRectFromCharacterIndex(characterIndex);
+                            Rect characterRectTrail = textBox.GetRectFromCharacterIndex(characterIndex, true);
+                            characterRect.Width = characterRectTrail.X - characterRect.X;
 
+                            Rect candidateRect = textBox.GetRectFromCharacterIndex(candidateIndex);
+                            Rect candidateRectTrail = textBox.GetRectFromCharacterIndex(candidateIndex, true);
+                            candidateRect.Width = candidateRectTrail.X - candidateRect.X;
 
+                            OverlayUpdateRectangle(overlayMatchingBracketStart, candidateRect, clipRect.Value);
+                            OverlayUpdateRectangle(overlayMatchingBracketEnd, characterRect, clipRect.Value);
+                        }
+                    }
                 }
-
             }
 
-            
+            if (!showCurrentLine)
+            {
+                OverlaySetVisibilityIfNeeded(overlayCurrentLine, Visibility.Collapsed);
+            }
+
+            if (!showMatchingBrackets)
+            {
+                OverlaySetVisibilityIfNeeded(overlayMatchingBracketStart, Visibility.Collapsed);
+                OverlaySetVisibilityIfNeeded(overlayMatchingBracketEnd, Visibility.Collapsed);
+            }
 
         }
 
