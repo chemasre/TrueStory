@@ -4,9 +4,9 @@
     {
         public const int Major = 0;
         public const int Minor = 14;
-        public const int Patch = 7;
+        public const int Patch = 8;
 
-        public const string Alias = "Limpiar consola";
+        public const string Alias = "Destacada línea actual";
 
         public static string GetVersion(bool includeAlias = true)
         {

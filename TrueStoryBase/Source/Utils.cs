@@ -1,5 +1,9 @@
 ﻿using System.IO;
 using System.Runtime.InteropServices;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+using System.Xml.Linq;
 
 namespace TrueStory
 {
@@ -98,7 +102,7 @@ namespace TrueStory
             int readed = 0;
             int readedTotal = 0;
 
-            do 
+            do
             {
                 readed = reader.Read(bytes, readedTotal, bytes.Length - readedTotal);
 
@@ -132,5 +136,26 @@ namespace TrueStory
                 Console.Clear();
             }
         }
+
+        public static DependencyObject? FindChildRecursively(DependencyObject o, Predicate<DependencyObject> criteria)
+        {
+            DependencyObject? result = null;
+            int i = 0;
+
+            while(i < VisualTreeHelper.GetChildrenCount(o) && result == null)
+            {
+                DependencyObject? child = VisualTreeHelper.GetChild(o, i);
+
+                if (child != null)
+                {   if (criteria.Invoke(child)) { result = child; }
+                    else { result = FindChildRecursively(child, criteria); }
+                }
+
+                if(result == null) { i++; }
+            }
+
+            return result;
+        }
+
     }
 }

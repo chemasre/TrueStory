@@ -2,7 +2,11 @@
 using System.Text;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Media.Media3D;
+using System.Windows.Shapes;
 
 namespace TrueStory
 {
@@ -23,6 +27,16 @@ namespace TrueStory
             }
         }
 
+        public bool ShowCurrentLine
+        {
+            set
+            {
+                window.Settings.SetInt("ShowCurrentLine", value ? 1 : 0);
+                currentLineEnabled = value;
+                UpdateOverlay();
+            }
+        }
+
 
         public struct ContentChange
         {
@@ -39,7 +53,9 @@ namespace TrueStory
         TextBox textBox;
         TextBox lineNumbersTextBox;
 
+        Label titleLabel;
         Label infoBar;
+        Canvas overlay;
 
         bool ignoreChanges;
 
@@ -55,6 +71,9 @@ namespace TrueStory
         int lineNumbersPreviousCount;
         StringBuilder lineNumbersStringBuilder;
 
+        bool currentLineEnabled;
+        Rectangle overlayCurrentLine;
+
         public FileEditor(MainWindow _window)
         {
             DataObject.AddPastingHandler(_window.FileEditorTextBox, OnFileContentsPaste);
@@ -66,9 +85,13 @@ namespace TrueStory
             _window.FileEditorTextBox.PreviewKeyDown += OnKeyDown;
             _window.FileEditorTextBox.SelectionChanged += OnSelectionChanged;
 
+            _window.LayoutUpdated += OnLayoutUpdated;
+
             textBox = _window.FileEditorTextBox;
             lineNumbersTextBox = _window.FileEditorLineNumbersTextBox;
+            titleLabel = _window.FileEditorTitleLabel;
             infoBar = _window.FileEditorInfoBarLabel;
+            overlay = _window.FileEditorOverlay;
 
             _window.UndoMenuAction.Click += OnMenuUndo;
             _window.RedoMenuAction.Click += OnMenuRedo;
@@ -96,11 +119,26 @@ namespace TrueStory
             lineNumbersStringBuilder = new();
             lineNumbersPreviousCount = 0;
 
+            currentLineEnabled = (window.Settings.GetInt("ShowCurrentLine", 1) != 0);
+            overlayCurrentLine = new();
+            overlayCurrentLine.SetResourceReference(Rectangle.FillProperty, "TrueEditorCurrentLineBackground");
+            //overlayCurrentLine.Fill = (Brush)App.Current.Resources["TrueEditorCurrentLineBackground"]; ;
+            overlayCurrentLine.Stroke = null;
+            overlayCurrentLine.IsHitTestVisible = false;
+            overlayCurrentLine.Focusable = false;
+            overlay.Children.Add(overlayCurrentLine);
+            UpdateOverlay();
+
             UpdateInfoBar();
             UpdateLineNumbers();
 
             UpdateEditMenu();
             UpdateToolsMenu();
+        }
+
+        private void OnLayoutUpdated(object? sender, EventArgs e)
+        {
+            UpdateOverlay();
         }
 
         private void OnMenuRedo(object sender, RoutedEventArgs e)
@@ -752,6 +790,7 @@ namespace TrueStory
             UpdateInfoBar();
             UpdateEditMenu();
             UpdateToolsMenu();
+            UpdateOverlay();
 
         }
 
@@ -788,9 +827,110 @@ namespace TrueStory
             }
         }
 
+        void UpdateOverlay()
+        {
+            if (!loaded || !currentLineEnabled || textBox.SelectionLength > 0)
+            {
+                overlayCurrentLine.Visibility = Visibility.Collapsed;
+            }
+            else
+            {
+                int currentLine = textBox.GetLineIndexFromCharacterIndex(textBox.CaretIndex);
+                if (currentLine < textBox.GetFirstVisibleLineIndex() || currentLine > textBox.GetLastVisibleLineIndex())
+                {
+                    overlayCurrentLine.Visibility = Visibility.Collapsed;
+                }
+                else
+                {
+                    double clipTop;
+                    double clipBottom;
+                    double clipLeft;
+                    double clipRight;
+
+                    double scrollbarWidth;
+                    double scrollbarHeight;
+
+                    ScrollBar? verticalScrollBar = (ScrollBar?)Utils.FindChildRecursively(textBox,
+                        (c) => (c as ScrollBar)?.Orientation == Orientation.Vertical);
+
+                    ScrollBar? horizontalScrollBar = (ScrollBar?)Utils.FindChildRecursively(textBox,
+                        (c) => (c as ScrollBar)?.Orientation == Orientation.Horizontal);
+
+                    scrollbarWidth = (verticalScrollBar != null ? verticalScrollBar.ActualWidth : 0);
+                    scrollbarHeight = (horizontalScrollBar != null ? horizontalScrollBar.ActualHeight : 0);
+
+                    clipTop = titleLabel.ActualHeight;
+                    clipBottom = overlay.ActualHeight - infoBar.ActualHeight - scrollbarHeight;
+                    clipLeft = lineNumbersTextBox.ActualWidth;
+                    clipRight = overlay.ActualWidth - scrollbarWidth;
+
+                    if (clipLeft < clipRight && clipTop < clipBottom)
+                    {
+                        double elementTop;
+                        double elementLeft;
+                        double elementWidth;
+                        double elementHeight;
+
+                        int currentLineCharIndex = textBox.GetCharacterIndexFromLineIndex(currentLine);
+                        Rect currentLineRect = textBox.GetRectFromCharacterIndex(currentLineCharIndex);
+
+                        elementLeft = clipLeft;
+                        elementWidth = clipRight - clipLeft;
+
+                        Point textBoxPoint = new(0, currentLineRect.Top);
+                        Point screenPoint = textBox.PointToScreen(textBoxPoint);
+                        Point canvasPoint = overlay.PointFromScreen(screenPoint);
+
+                        elementTop = canvasPoint.Y;
+                        elementHeight = currentLineRect.Height;
+
+                        if (elementTop < clipTop)
+                        {
+                            double overflowTop = clipTop - elementTop;
+                            elementTop += overflowTop;
+                            elementHeight -= overflowTop;
+                        }
+
+                        if (elementTop + elementHeight > clipBottom)
+                        {
+                            double overflowBottom = (elementTop + elementHeight) - clipBottom;
+                            elementHeight -= overflowBottom;
+                        }
+
+                        if (elementWidth > 0 && elementHeight > 0)
+                        {
+                            overlayCurrentLine.Width = elementWidth;
+                            overlayCurrentLine.Height = elementHeight;
+
+                            Canvas.SetLeft(overlayCurrentLine, elementLeft);
+                            Canvas.SetTop(overlayCurrentLine, elementTop);
+
+                            overlayCurrentLine.Visibility = Visibility.Visible;
+                        }
+                        else
+                        {
+                            overlayCurrentLine.Visibility = Visibility.Collapsed;
+                        }
+
+                    }
+                    else
+                    {
+                        overlayCurrentLine.Visibility = Visibility.Collapsed;
+                    }
+
+
+                }
+
+            }
+
+            
+
+        }
+
         internal void OnScrollChanged(double verticalOffset)
         {
             lineNumbersTextBox.ScrollToVerticalOffset(verticalOffset);
+            UpdateOverlay();
         }
 
         internal void OnShortcutCopy()

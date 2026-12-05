@@ -113,6 +113,7 @@ namespace TrueStory
             ignoreUIevents = true;
             DarkModeCheckableAction.IsChecked = (settings.GetInt("DarkMode") != 0);
             ShowLineNumbersCheckableAction.IsChecked = (settings.GetInt("ShowLineNumbers", 1) != 0);
+            ShowCurrentLineCheckableAction.IsChecked = (settings.GetInt("ShowCurrentLine", 1) != 0);
             ignoreUIevents = false;
 
             themes = new(this);
@@ -307,6 +308,7 @@ namespace TrueStory
                 FileMenu.IsEnabled = false;
                 ViewMenu.IsEnabled = true;
                 ShowLineNumbersCheckableAction.IsEnabled = false;
+                ShowCurrentLineCheckableAction.IsEnabled = false;
                 EnlargeTextAction.IsEnabled = false;
                 ReduceTextAction.IsEnabled = false;
                 ResetTextAction.IsEnabled = false;
@@ -332,6 +334,7 @@ namespace TrueStory
                 RenameFileOrFolderMenuAction.IsEnabled = false;
                 ViewMenu.IsEnabled = true;
                 ShowLineNumbersCheckableAction.IsEnabled = false;
+                ShowCurrentLineCheckableAction.IsEnabled = false;
                 EnlargeTextAction.IsEnabled = true;
                 ReduceTextAction.IsEnabled = true;
                 ResetTextAction.IsEnabled = true;
@@ -356,6 +359,7 @@ namespace TrueStory
                 RenameFileOrFolderMenuAction.IsEnabled = true;
                 ViewMenu.IsEnabled = true;
                 ShowLineNumbersCheckableAction.IsEnabled = true;
+                ShowCurrentLineCheckableAction.IsEnabled = true;
                 EnlargeTextAction.IsEnabled = true;
                 ReduceTextAction.IsEnabled = true;
                 ResetTextAction.IsEnabled = true;
@@ -380,6 +384,7 @@ namespace TrueStory
                 RenameFileOrFolderMenuAction.IsEnabled = true;
                 ViewMenu.IsEnabled = true;
                 ShowLineNumbersCheckableAction.IsEnabled = true;
+                ShowCurrentLineCheckableAction.IsEnabled = true;
                 EnlargeTextAction.IsEnabled = true;
                 ReduceTextAction.IsEnabled = true;
                 ResetTextAction.IsEnabled = true;
@@ -406,6 +411,7 @@ namespace TrueStory
                 LLMMenu.IsEnabled = false;
                 ViewMenu.IsEnabled = true;
                 ShowLineNumbersCheckableAction.IsEnabled = false;
+                ShowCurrentLineCheckableAction.IsEnabled = false;
                 EnlargeTextAction.IsEnabled = true;
                 ReduceTextAction.IsEnabled = true;
                 ResetTextAction.IsEnabled = true;
@@ -976,6 +982,20 @@ namespace TrueStory
             if (ignoreUIevents) { return; }
 
             fileEditor.ShowLineNumbers = false;
+        }
+
+        private void OnMenuShowCurrentLineChecked(object sender, RoutedEventArgs e)
+        {
+            if (ignoreUIevents) { return; }
+
+            fileEditor.ShowCurrentLine = true;
+        }
+
+        private void OnMenuShowCurrentLineUnchecked(object sender, RoutedEventArgs e)
+        {
+            if (ignoreUIevents) { return; }
+
+            fileEditor.ShowCurrentLine = false;
         }
 
         private void OnShortcutUndo(object sender, RoutedEventArgs e)

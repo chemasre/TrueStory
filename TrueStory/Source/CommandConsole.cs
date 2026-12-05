@@ -84,7 +84,7 @@ namespace TrueStory
 
             process = null;
 
-            Console.WriteLine("Process stopped");
+            Utils.Log("Process stopped");
 
         }
 
@@ -156,7 +156,7 @@ namespace TrueStory
 
             process.EnableRaisingEvents = true;
 
-            Console.WriteLine("Console started");
+            Utils.Log("Console started");
 
         }
 

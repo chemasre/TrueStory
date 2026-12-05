@@ -36,7 +36,8 @@ namespace TrueStory
             "DarkMode_TrueStoryEditableText",
             "DarkMode_TrueEditorWindowBackground",
             "DarkMode_TrueEditorLineNumbersText",
-            "DarkMode_TrueEditorLineNumbersBackground"
+            "DarkMode_TrueEditorLineNumbersBackground",
+            "DarkMode_TrueEditorCurrentLineBackground"
         };
 
         List<string> lightThemeResources = new()
@@ -61,7 +62,8 @@ namespace TrueStory
             "LightMode_TrueStoryEditableText",
             "LightMode_TrueEditorWindowBackground",
             "LightMode_TrueEditorLineNumbersText",
-            "LightMode_TrueEditorLineNumbersBackground"
+            "LightMode_TrueEditorLineNumbersBackground",
+            "LightMode_TrueEditorCurrentLineBackground"
         };
 
         List<string> currentThemeResources = new()
@@ -86,7 +88,8 @@ namespace TrueStory
             "TrueStoryEditableText",
             "TrueEditorWindowBackground",
             "TrueEditorLineNumbersText",
-            "TrueEditorLineNumbersBackground"
+            "TrueEditorLineNumbersBackground",
+            "TrueEditorCurrentLineBackground"
         };
 
         Dictionary<string, Brush> darkThemeBrushes = new();
