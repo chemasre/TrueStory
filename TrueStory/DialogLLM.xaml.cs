@@ -93,10 +93,23 @@ namespace TrueStory
             Loaded += OnLoaded;
             InputText.PreviewKeyDown += OnPreviewKeyDown;
 
+            InputText.ContextMenu = null;
+            AnswerText.ContextMenu = null;
+
             StatusLabel.Content = "";
 
             chatHistory = new();
             builder = new();
+        }
+
+        private void OnPreviewTextCommandExecuted(object sender, ExecutedRoutedEventArgs e)
+        {
+            if (e.Command == ApplicationCommands.Copy ||
+                e.Command == ApplicationCommands.Cut ||
+                e.Command == ApplicationCommands.Paste)
+            {
+                e.Handled = true;
+            }
         }
 
         private async void OnPreviewKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
