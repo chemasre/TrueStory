@@ -4,7 +4,7 @@
     {
         public const int Major = 0;
         public const int Minor = 14;
-        public const int Patch = 9;
+        public const int Patch = 10;
 
         public const string Alias = "Destacadas llaves de apertura y cierre";
 

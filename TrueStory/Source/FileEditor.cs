@@ -952,13 +952,14 @@ namespace TrueStory
             bool showMatchingBrackets = matchingBracketsEnabled && loaded && textBox.SelectionLength == 0;
             if (showMatchingBrackets)
             {
-                showMatchingBrackets = (textBox.Text.Length > 2);
+                showMatchingBrackets = (textBox.Text.Length >= 2);
             }
 
             if (showMatchingBrackets)
             {
                 int characterIndex = textBox.CaretIndex;
                 int characterCount = textBox.Text.Length;
+                if (characterIndex >= characterCount) { characterIndex = characterCount - 1;  }
                 char character = textBox.Text[characterIndex];
                 showMatchingBrackets = Constants.matchingBracketsStartCharacters.Contains(character) ||
                                        Constants.matchingBracketsEndCharacters.Contains(character);
@@ -994,6 +995,7 @@ namespace TrueStory
                     {
                         int characterCount = textBox.Text.Length;
                         int characterIndex = textBox.CaretIndex;
+                        if (characterIndex >= characterCount) { characterIndex = characterCount - 1; }
                         char character = textBox.Text[characterIndex];
                         if (!Constants.matchingBracketsStartCharacters.Contains(character) &&
                            !Constants.matchingBracketsEndCharacters.Contains(character))
