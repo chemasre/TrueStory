@@ -81,6 +81,8 @@ namespace TrueStory
         string apiKey = "";
         string apiURL = "";
 
+        string? clipboard;
+
         public DialogLLM()
         {
             InitializeComponent();
@@ -104,12 +106,35 @@ namespace TrueStory
 
         private void OnPreviewTextCommandExecuted(object sender, ExecutedRoutedEventArgs e)
         {
-            if (e.Command == ApplicationCommands.Copy ||
-                e.Command == ApplicationCommands.Cut ||
-                e.Command == ApplicationCommands.Paste)
+            bool isInput = (sender == InputText);
+
+            if (e.Command == ApplicationCommands.Copy || e.Command == ApplicationCommands.Cut || e.Command == ApplicationCommands.Paste)
             {
+                if (e.Command == ApplicationCommands.Copy || e.Command == ApplicationCommands.Cut)
+                {
+                    if (isInput) { clipboard = InputText.SelectedText; }
+                    else if (e.Command == ApplicationCommands.Copy) { clipboard = AnswerText.SelectedText; }
+                }
+
+                if (e.Command == ApplicationCommands.Cut)
+                {
+                    if (isInput) { InputText.SelectedText = ""; }
+                }
+
+                if (e.Command == ApplicationCommands.Paste)
+                {
+                    if (isInput && clipboard != null)
+                    {
+                        string part1 = InputText.Text.Substring(0, InputText.CaretIndex);
+                        string part2 = InputText.Text.Substring(InputText.CaretIndex);
+                        InputText.Text = part1 + clipboard + part2;
+                        InputText.CaretIndex = (part1 + clipboard).Length;
+                    }
+                }
+
                 e.Handled = true;
             }
+
         }
 
         private async void OnPreviewKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
