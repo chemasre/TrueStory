@@ -1,4 +1,5 @@
 ﻿using System.Diagnostics;
+using System.Globalization;
 using System.Text;
 using System.Windows;
 using System.Windows.Controls;
@@ -180,8 +181,8 @@ namespace TrueStory
             overlay.Children.Add(overlayMatchingBracketEnd);
 
             overlayColumnSelect = new();
-            overlayColumnSelect.SetResourceReference(Rectangle.FillProperty, "TrueStoryEditableText");
-            //overlayColumnSelect.Fill = textBox.Foreground;
+            //overlayColumnSelect.SetResourceReference(Rectangle.FillProperty, "TrueStoryEditableText");
+            overlayColumnSelect.Fill = new SolidColorBrush(Color.FromArgb(100, 255, 0, 255));
             overlayColumnSelect.Stroke = null;
             overlayColumnSelect.IsHitTestVisible = false;
             overlayColumnSelect.Focusable = false;
@@ -727,32 +728,21 @@ namespace TrueStory
         {
             if (Keyboard.IsKeyDown(Key.LeftAlt) || Keyboard.IsKeyDown(Key.RightAlt))
             {
-                overlayHasColumnSelection = false;
-                overlayIsColumnSelectMode = false;
+                overlayIsColumnSelectMode = true;
 
-                int characterIndex = textBox.GetCharacterIndexFromPoint(e.GetPosition(textBox), true);
-                if (characterIndex >= 0)
-                {
-                    textBox.CaretIndex = characterIndex;
+                Size characterSize = CalculateTextColumnAndRowSize();
+                Point origin = GetTextOrigin();
 
-                    overlayIsColumnSelectMode = true;
+                Point p = e.GetPosition(textBox);
+                int c = (int)((p.X - origin.X) / characterSize.Width);
+                int r = (int)((p.Y - origin.Y) / characterSize.Height);
 
-                    textBox.IsReadOnly = true;
-                    textBox.IsReadOnlyCaretVisible = false;
+                overlayColumnSelectStartPoint = new(origin.X + c * characterSize.Width, origin.Y + r * characterSize.Height);
+                overlayColumnSelectEndPoint = new(origin.X + (c + 1) * characterSize.Width, origin.Y + (r + 1) * characterSize.Height);
 
-                    overlayColumnSelectStartPoint = e.GetPosition(textBox);
-                    overlayColumnSelectStartLine = textBox.GetLineIndexFromCharacterIndex(characterIndex);
-                    overlayColumnSelectStartColumn = characterIndex - textBox.GetCharacterIndexFromLineIndex(overlayColumnSelectStartLine);
-                    overlayColumnSelectEndPoint = overlayColumnSelectStartPoint;
-                    overlayColumnSelectEndLine = overlayColumnSelectStartLine;
-                    overlayColumnSelectEndColumn = overlayColumnSelectStartColumn;
+                overlayHasColumnSelection = true;
 
-                    overlayHasColumnSelection = true;
-
-                    Utils.Log(overlayColumnSelectStartLine + ":" + overlayColumnSelectStartColumn);
-
-                    UpdateOverlay();
-                }
+                UpdateOverlay();
 
                 e.Handled = true;
             }
@@ -771,22 +761,23 @@ namespace TrueStory
             {
                 if (overlayIsColumnSelectMode)
                 {
-                    Point endPoint = e.GetPosition(textBox);
-                    //endPoint.X = overlayColumnSelectStartPoint.X;
+                    overlayIsColumnSelectMode = true;
 
-                    int characterIndex = textBox.GetCharacterIndexFromPoint(endPoint, true);
-                    if (characterIndex >= 0)
-                    {
-                        textBox.CaretIndex = characterIndex;
+                    Size characterSize = CalculateTextColumnAndRowSize();
+                    Point origin = GetTextOrigin();
 
-                        overlayColumnSelectEndLine = textBox.GetLineIndexFromCharacterIndex(characterIndex);
-                        overlayColumnSelectEndColumn = characterIndex - textBox.GetCharacterIndexFromLineIndex(overlayColumnSelectEndLine);
-                        overlayColumnSelectEndPoint = endPoint;
+                    Point p = e.GetPosition(textBox);
+                    int c = (int)((p.X - origin.X) / characterSize.Width);
+                    int r = (int)((p.Y - origin.Y) / characterSize.Height);
 
-                        Utils.Log(overlayColumnSelectEndLine + ":" + overlayColumnSelectEndColumn);
+                    overlayColumnSelectEndPoint = new(origin.X + (c + 1) * characterSize.Width, origin.Y + (r + 1) * characterSize.Height);
 
-                        UpdateOverlay();
-                    }
+                    overlayHasColumnSelection = true;
+
+                    UpdateOverlay();
+
+                    e.Handled = true;
+
                 }
 
                 e.Handled = true;
@@ -1163,15 +1154,10 @@ namespace TrueStory
 
                     if (overlayHasColumnSelection)
                     {
-                        int startIndex = textBox.GetCharacterIndexFromLineIndex(overlayColumnSelectStartLine) + overlayColumnSelectStartColumn;
-                        int endIndex = textBox.GetCharacterIndexFromLineIndex(overlayColumnSelectEndLine) + overlayColumnSelectEndColumn;
+                        Rect rect = new(overlayColumnSelectStartPoint, overlayColumnSelectEndPoint);
+                        if (rect.Width < 1) { rect.Width = 1; }
 
-                        Rect startRect = textBox.GetRectFromCharacterIndex(startIndex);
-                        Rect endRect = textBox.GetRectFromCharacterIndex(endIndex, true);
-                        startRect.Union(endRect);
-                        if (startRect.Width < 1) { startRect.Width = 1;  }
-
-                        OverlayUpdateRectangle(overlayColumnSelect, startRect, clipRect.Value);
+                        OverlayUpdateRectangle(overlayColumnSelect, rect, clipRect.Value);
 
                     }
                 }
@@ -1265,6 +1251,61 @@ namespace TrueStory
             {
                 DoRepeatFind();
             }
+        }
+
+        // Adapted from: https://stackoverflow.com/questions/9264398/how-to-calculate-wpf-textblock-width-for-its-known-font-size-and-characters
+
+        private Size CalculateTextColumnAndRowSize()
+        {
+            Size result;
+
+            string sampleText = "A";
+
+            Double pixels = VisualTreeHelper.GetDpi(textBox).PixelsPerDip;
+            NumberSubstitution substitution = new();
+            Typeface face = new(textBox.FontFamily, textBox.FontStyle, textBox.FontWeight,
+                                textBox.FontStretch);
+
+            FormattedText formattedText = new(sampleText, CultureInfo.CurrentCulture, FlowDirection.LeftToRight,
+                                                face, textBox.FontSize, Brushes.Black, substitution, TextFormattingMode.Display, pixels);
+
+            result = new(formattedText.WidthIncludingTrailingWhitespace, formattedText.Height);
+
+            return result;
+        }
+
+        private Point GetTextOrigin()
+        {
+            Point result = new();
+
+            if (textBox.Text.Length > 0)
+            {
+                Rect originRect = textBox.GetRectFromCharacterIndex(0);
+                result.X = originRect.X;
+                result.Y = originRect.Y;
+            }
+            else
+            {
+                textBox.ApplyTemplate();
+                textBox.UpdateLayout();
+
+                FrameworkElement content = (FrameworkElement)textBox.Template.FindName("PART_ContentHost", textBox);
+                if (content != null)
+                {
+                    Point pZero = new(0, 0);
+                    pZero = content.TranslatePoint(pZero, textBox);
+                    result.X = pZero.X;
+                    result.Y = pZero.Y;
+                }
+                else
+                {
+                    result.X = textBox.Padding.Left + textBox.BorderThickness.Left + 2;
+                    result.Y = textBox.Padding.Top + textBox.BorderThickness.Top;
+                }
+
+            }
+
+            return result;
         }
 
     }
