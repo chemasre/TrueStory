@@ -734,6 +734,8 @@ namespace TrueStory
                 Point origin = OverlayTextOrigin();
 
                 Point p = e.GetPosition(textBox);
+                p.X += textBox.HorizontalOffset;
+                p.Y += textBox.VerticalOffset;
                 int c = (int)((p.X - origin.X) / characterSize.Width);
                 int r = (int)((p.Y - origin.Y) / characterSize.Height);
 
@@ -767,6 +769,8 @@ namespace TrueStory
                     Point origin = OverlayTextOrigin();
 
                     Point p = e.GetPosition(textBox);
+                    p.X += textBox.HorizontalOffset;
+                    p.Y += textBox.VerticalOffset;
                     int c = (int)((p.X - origin.X) / characterSize.Width);
                     int r = (int)((p.Y - origin.Y) / characterSize.Height);
 
@@ -1155,6 +1159,10 @@ namespace TrueStory
                     if (overlayHasColumnSelection)
                     {
                         Rect rect = new(overlayColumnSelectStartPoint, overlayColumnSelectEndPoint);
+
+                        rect.X -= textBox.HorizontalOffset;
+                        rect.Y -= textBox.VerticalOffset;
+
                         if (rect.Width < 1) { rect.Width = 1; }
 
                         OverlayUpdateRectangle(overlayColumnSelect, rect, clipRect.Value);
