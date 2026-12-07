@@ -88,6 +88,19 @@ namespace TrueStory
         Rectangle overlayMatchingBracketEnd;
         Rectangle overlayMatchingBracketStart;
 
+        bool columnSelectEnabled;
+
+        bool overlayIsColumnSelectMode;
+        Point overlayColumnSelectStartPoint;
+        Point overlayColumnSelectEndPoint;
+        bool overlayHasColumnSelection;
+        int overlayColumnSelectStartColumn;
+        int overlayColumnSelectStartLine;
+        int overlayColumnSelectEndColumn;
+        int overlayColumnSelectEndLine;
+
+        Rectangle overlayColumnSelect;
+
         const double overlayEpsilon = 0.1;
 
         public FileEditor(MainWindow _window)
@@ -99,7 +112,11 @@ namespace TrueStory
 
             _window.FileEditorTextBox.TextChanged += OnTextBoxTextChanged;
             _window.FileEditorTextBox.PreviewKeyDown += OnKeyDown;
+            _window.FileEditorTextBox.PreviewMouseLeftButtonDown += OnMouseLeftButtonDown;
+            _window.FileEditorTextBox.PreviewMouseLeftButtonUp += OnMouseLeftButtonUp;
+            _window.FileEditorTextBox.PreviewMouseMove += OnMouseMove;
             _window.FileEditorTextBox.SelectionChanged += OnSelectionChanged;
+
 
             _window.LayoutUpdated += OnLayoutUpdated;
 
@@ -162,6 +179,14 @@ namespace TrueStory
             overlayMatchingBracketEnd.Focusable = false;
             overlay.Children.Add(overlayMatchingBracketEnd);
 
+            overlayColumnSelect = new();
+            overlayColumnSelect.SetResourceReference(Rectangle.FillProperty, "TrueStoryEditableText");
+            //overlayColumnSelect.Fill = textBox.Foreground;
+            overlayColumnSelect.Stroke = null;
+            overlayColumnSelect.IsHitTestVisible = false;
+            overlayColumnSelect.Focusable = false;
+            overlay.Children.Add(overlayColumnSelect);
+
             UpdateOverlay();
 
             UpdateInfoBar();
@@ -170,6 +195,7 @@ namespace TrueStory
             UpdateEditMenu();
             UpdateToolsMenu();
         }
+
 
         private void OnLayoutUpdated(object? sender, EventArgs e)
         {
@@ -689,6 +715,84 @@ namespace TrueStory
             OnContentsChanged?.Invoke(c);
         }
 
+        void OnMouseLeftButtonUp(object sender, MouseButtonEventArgs e)
+        {
+            if (!Keyboard.IsKeyDown(Key.LeftAlt) && !Keyboard.IsKeyDown(Key.RightAlt))
+            {
+                overlayIsColumnSelectMode = false;
+            }
+        }
+
+        void OnMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+        {
+            if (Keyboard.IsKeyDown(Key.LeftAlt) || Keyboard.IsKeyDown(Key.RightAlt))
+            {
+                overlayHasColumnSelection = false;
+                overlayIsColumnSelectMode = false;
+
+                int characterIndex = textBox.GetCharacterIndexFromPoint(e.GetPosition(textBox), true);
+                if (characterIndex >= 0)
+                {
+                    textBox.CaretIndex = characterIndex;
+
+                    overlayIsColumnSelectMode = true;
+
+                    textBox.IsReadOnly = true;
+                    textBox.IsReadOnlyCaretVisible = false;
+
+                    overlayColumnSelectStartPoint = e.GetPosition(textBox);
+                    overlayColumnSelectStartLine = textBox.GetLineIndexFromCharacterIndex(characterIndex);
+                    overlayColumnSelectStartColumn = characterIndex - textBox.GetCharacterIndexFromLineIndex(overlayColumnSelectStartLine);
+                    overlayColumnSelectEndPoint = overlayColumnSelectStartPoint;
+                    overlayColumnSelectEndLine = overlayColumnSelectStartLine;
+                    overlayColumnSelectEndColumn = overlayColumnSelectStartColumn;
+
+                    overlayHasColumnSelection = true;
+
+                    Utils.Log(overlayColumnSelectStartLine + ":" + overlayColumnSelectStartColumn);
+
+                    UpdateOverlay();
+                }
+
+                e.Handled = true;
+            }
+            else
+            {
+                overlayHasColumnSelection = false;
+                overlayIsColumnSelectMode = false;
+                textBox.IsReadOnly = false;
+                textBox.IsReadOnlyCaretVisible = true;
+            }
+        }
+
+        private void OnMouseMove(object sender, MouseEventArgs e)
+        {
+            if (Keyboard.IsKeyDown(Key.LeftAlt) || Keyboard.IsKeyDown(Key.RightAlt))
+            {
+                if (overlayIsColumnSelectMode)
+                {
+                    Point endPoint = e.GetPosition(textBox);
+                    //endPoint.X = overlayColumnSelectStartPoint.X;
+
+                    int characterIndex = textBox.GetCharacterIndexFromPoint(endPoint, true);
+                    if (characterIndex >= 0)
+                    {
+                        textBox.CaretIndex = characterIndex;
+
+                        overlayColumnSelectEndLine = textBox.GetLineIndexFromCharacterIndex(characterIndex);
+                        overlayColumnSelectEndColumn = characterIndex - textBox.GetCharacterIndexFromLineIndex(overlayColumnSelectEndLine);
+                        overlayColumnSelectEndPoint = endPoint;
+
+                        Utils.Log(overlayColumnSelectEndLine + ":" + overlayColumnSelectEndColumn);
+
+                        UpdateOverlay();
+                    }
+                }
+
+                e.Handled = true;
+            }
+        }
+
         void OnKeyDown(object sender, KeyEventArgs e)
         {
             if (e.Key == Key.Tab)
@@ -949,7 +1053,7 @@ namespace TrueStory
                 showCurrentLine = (currentLine >= textBox.GetFirstVisibleLineIndex() && currentLine <= textBox.GetLastVisibleLineIndex());
             }
 
-            bool showMatchingBrackets = matchingBracketsEnabled && loaded && textBox.SelectionLength == 0;
+            bool showMatchingBrackets = matchingBracketsEnabled && loaded && textBox.SelectionLength == 0 && !overlayIsColumnSelectMode;
             if (showMatchingBrackets)
             {
                 showMatchingBrackets = (textBox.Text.Length >= 2);
@@ -973,7 +1077,7 @@ namespace TrueStory
                 }
             }
 
-            if (showCurrentLine || showMatchingBrackets)
+            if (showCurrentLine || showMatchingBrackets || overlayHasColumnSelection)
             {
                 Rect? clipRect = OverlayGetClipRect();
 
@@ -1056,8 +1160,24 @@ namespace TrueStory
                             OverlayUpdateRectangle(overlayMatchingBracketEnd, characterRect, clipRect.Value);
                         }
                     }
+
+                    if (overlayHasColumnSelection)
+                    {
+                        int startIndex = textBox.GetCharacterIndexFromLineIndex(overlayColumnSelectStartLine) + overlayColumnSelectStartColumn;
+                        int endIndex = textBox.GetCharacterIndexFromLineIndex(overlayColumnSelectEndLine) + overlayColumnSelectEndColumn;
+
+                        Rect startRect = textBox.GetRectFromCharacterIndex(startIndex);
+                        Rect endRect = textBox.GetRectFromCharacterIndex(endIndex, true);
+                        startRect.Union(endRect);
+                        if (startRect.Width < 1) { startRect.Width = 1;  }
+
+                        OverlayUpdateRectangle(overlayColumnSelect, startRect, clipRect.Value);
+
+                    }
                 }
             }
+
+
 
             if (!showCurrentLine)
             {
@@ -1068,6 +1188,11 @@ namespace TrueStory
             {
                 OverlaySetVisibilityIfNeeded(overlayMatchingBracketStart, Visibility.Collapsed);
                 OverlaySetVisibilityIfNeeded(overlayMatchingBracketEnd, Visibility.Collapsed);
+            }
+
+            if (!overlayHasColumnSelection)
+            {
+                OverlaySetVisibilityIfNeeded(overlayColumnSelect, Visibility.Collapsed);
             }
 
         }
