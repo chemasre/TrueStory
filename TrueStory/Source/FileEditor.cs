@@ -730,8 +730,8 @@ namespace TrueStory
             {
                 overlayIsColumnSelectMode = true;
 
-                Size characterSize = CalculateTextColumnAndRowSize();
-                Point origin = GetTextOrigin();
+                Size characterSize = OverlayCalculateColumnAndRowSize();
+                Point origin = OverlayTextOrigin();
 
                 Point p = e.GetPosition(textBox);
                 int c = (int)((p.X - origin.X) / characterSize.Width);
@@ -763,8 +763,8 @@ namespace TrueStory
                 {
                     overlayIsColumnSelectMode = true;
 
-                    Size characterSize = CalculateTextColumnAndRowSize();
-                    Point origin = GetTextOrigin();
+                    Size characterSize = OverlayCalculateColumnAndRowSize();
+                    Point origin = OverlayTextOrigin();
 
                     Point p = e.GetPosition(textBox);
                     int c = (int)((p.X - origin.X) / characterSize.Width);
@@ -1255,7 +1255,7 @@ namespace TrueStory
 
         // Adapted from: https://stackoverflow.com/questions/9264398/how-to-calculate-wpf-textblock-width-for-its-known-font-size-and-characters
 
-        private Size CalculateTextColumnAndRowSize()
+        private Size OverlayCalculateColumnAndRowSize()
         {
             Size result;
 
@@ -1274,7 +1274,7 @@ namespace TrueStory
             return result;
         }
 
-        private Point GetTextOrigin()
+        private Point OverlayTextOrigin()
         {
             Point result = new();
 
