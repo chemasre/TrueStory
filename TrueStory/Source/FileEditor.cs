@@ -89,18 +89,20 @@ namespace TrueStory
         Rectangle overlayMatchingBracketEnd;
         Rectangle overlayMatchingBracketStart;
 
-        bool columnSelectEnabled;
-
-        bool overlayIsColumnSelectMode;
         Point overlayColumnSelectStartPoint;
         Point overlayColumnSelectEndPoint;
-        bool overlayHasColumnSelection;
-        int overlayColumnSelectStartColumn;
-        int overlayColumnSelectStartLine;
-        int overlayColumnSelectEndColumn;
-        int overlayColumnSelectEndLine;
 
         Rectangle overlayColumnSelect;
+
+        enum EditState
+        {
+            normal,
+            selectingArea,
+            multicursor,
+            areaSelected
+        }
+
+        EditState editState;
 
         const double overlayEpsilon = 0.1;
 
@@ -113,6 +115,7 @@ namespace TrueStory
 
             _window.FileEditorTextBox.TextChanged += OnTextBoxTextChanged;
             _window.FileEditorTextBox.PreviewKeyDown += OnKeyDown;
+            _window.FileEditorTextBox.PreviewKeyUp += OnKeyUp;
             _window.FileEditorTextBox.PreviewMouseLeftButtonDown += OnMouseLeftButtonDown;
             _window.FileEditorTextBox.PreviewMouseLeftButtonUp += OnMouseLeftButtonUp;
             _window.FileEditorTextBox.PreviewMouseMove += OnMouseMove;
@@ -141,6 +144,8 @@ namespace TrueStory
             _window.OnTextSizeChanged += OnTextSizeChanged;
 
             window = _window;
+
+            editState = EditState.normal;
 
             loaded = false;
             loadedFilePath = "";
@@ -196,7 +201,6 @@ namespace TrueStory
             UpdateEditMenu();
             UpdateToolsMenu();
         }
-
 
         private void OnLayoutUpdated(object? sender, EventArgs e)
         {
@@ -285,6 +289,20 @@ namespace TrueStory
             UpdateLineNumbers();
             UpdateEditMenu();
             UpdateToolsMenu();
+        }
+
+        void SetEditState(EditState _state)
+        {
+            if (_state == EditState.selectingArea || _state == EditState.areaSelected)
+            {
+                textBox.CaretBrush = new SolidColorBrush(Color.FromArgb(0, 0, 0, 0));
+            }
+            else if (_state == EditState.normal)
+            {
+                textBox.CaretBrush = textBox.Foreground;
+            }
+
+            editState = _state;
         }
 
 
@@ -721,7 +739,7 @@ namespace TrueStory
         {
             if (!Keyboard.IsKeyDown(Key.LeftAlt) && !Keyboard.IsKeyDown(Key.RightAlt))
             {
-                overlayIsColumnSelectMode = false;
+                if (editState == EditState.selectingArea) { SetEditState(EditState.areaSelected); }
             }
         }
 
@@ -729,7 +747,7 @@ namespace TrueStory
         {
             if (Keyboard.IsKeyDown(Key.LeftAlt) || Keyboard.IsKeyDown(Key.RightAlt))
             {
-                overlayIsColumnSelectMode = true;
+                Utils.Log("Selecting area");
 
                 Size characterSize = OverlayCalculateColumnAndRowSize();
                 Point origin = OverlayTextOrigin();
@@ -743,7 +761,8 @@ namespace TrueStory
                 overlayColumnSelectStartPoint = new(origin.X + c * characterSize.Width, origin.Y + r * characterSize.Height);
                 overlayColumnSelectEndPoint = new(origin.X + (c + 1) * characterSize.Width, origin.Y + (r + 1) * characterSize.Height);
 
-                overlayHasColumnSelection = true;
+                SetEditState(EditState.selectingArea);
+
 
                 UpdateOverlay();
 
@@ -751,10 +770,7 @@ namespace TrueStory
             }
             else
             {
-                overlayHasColumnSelection = false;
-                overlayIsColumnSelectMode = false;
-                textBox.IsReadOnly = false;
-                textBox.IsReadOnlyCaretVisible = true;
+                SetEditState(EditState.normal);
             }
         }
 
@@ -762,10 +778,8 @@ namespace TrueStory
         {
             if (Keyboard.IsKeyDown(Key.LeftAlt) || Keyboard.IsKeyDown(Key.RightAlt))
             {
-                if (overlayIsColumnSelectMode)
+                if (editState == EditState.selectingArea)
                 {
-                    overlayIsColumnSelectMode = true;
-
                     Size characterSize = OverlayCalculateColumnAndRowSize();
                     Point origin = OverlayTextOrigin();
 
@@ -777,8 +791,6 @@ namespace TrueStory
 
                     overlayColumnSelectEndPoint = new(origin.X + (c + 1) * characterSize.Width, origin.Y + (r + 1) * characterSize.Height);
 
-                    overlayHasColumnSelection = true;
-
                     UpdateOverlay();
 
                     e.Handled = true;
@@ -787,6 +799,23 @@ namespace TrueStory
 
                 e.Handled = true;
             }
+        }
+
+        void OnKeyUp(object sender, KeyEventArgs e)
+        {
+
+            if (e.SystemKey == Key.LeftAlt || e.Key == Key.RightAlt)
+            {
+                if(editState == EditState.selectingArea)
+                {
+                    Utils.Log("Selected area");
+                    SetEditState(EditState.areaSelected);
+
+                    e.Handled = true;
+                }
+            }
+
+
         }
 
         void OnKeyDown(object sender, KeyEventArgs e)
@@ -1049,7 +1078,7 @@ namespace TrueStory
                 showCurrentLine = (currentLine >= textBox.GetFirstVisibleLineIndex() && currentLine <= textBox.GetLastVisibleLineIndex());
             }
 
-            bool showMatchingBrackets = matchingBracketsEnabled && loaded && textBox.SelectionLength == 0 && !overlayIsColumnSelectMode;
+            bool showMatchingBrackets = matchingBracketsEnabled && loaded && textBox.SelectionLength == 0 && editState == EditState.normal;
             if (showMatchingBrackets)
             {
                 showMatchingBrackets = (textBox.Text.Length >= 2);
@@ -1073,7 +1102,7 @@ namespace TrueStory
                 }
             }
 
-            if (showCurrentLine || showMatchingBrackets || overlayHasColumnSelection)
+            if (showCurrentLine || showMatchingBrackets || editState == EditState.selectingArea)
             {
                 Rect? clipRect = OverlayGetClipRect();
 
@@ -1157,7 +1186,7 @@ namespace TrueStory
                         }
                     }
 
-                    if (overlayHasColumnSelection)
+                    if (editState == EditState.selectingArea)
                     {
                         Rect rect = new(overlayColumnSelectStartPoint, overlayColumnSelectEndPoint);
 
@@ -1185,7 +1214,7 @@ namespace TrueStory
                 OverlaySetVisibilityIfNeeded(overlayMatchingBracketEnd, Visibility.Collapsed);
             }
 
-            if (!overlayHasColumnSelection)
+            if (editState != EditState.selectingArea && editState != EditState.areaSelected)
             {
                 OverlaySetVisibilityIfNeeded(overlayColumnSelect, Visibility.Collapsed);
             }
