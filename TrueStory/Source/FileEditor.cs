@@ -1287,31 +1287,21 @@ namespace TrueStory
         {
             Point result = new();
 
-            if (textBox.Text.Length > 0)
+            textBox.ApplyTemplate();
+            textBox.UpdateLayout();
+
+            FrameworkElement content = (FrameworkElement)textBox.Template.FindName("PART_ContentHost", textBox);
+            if (content != null)
             {
-                Rect originRect = textBox.GetRectFromCharacterIndex(0);
-                result.X = originRect.X;
-                result.Y = originRect.Y;
+                Point pZero = new(0, 0);
+                pZero = content.TranslatePoint(pZero, textBox);
+                result.X = textBox.Padding.Left + textBox.BorderThickness.Left + pZero.X;
+                result.Y = textBox.Padding.Top + textBox.BorderThickness.Top + pZero.Y;
             }
             else
             {
-                textBox.ApplyTemplate();
-                textBox.UpdateLayout();
-
-                FrameworkElement content = (FrameworkElement)textBox.Template.FindName("PART_ContentHost", textBox);
-                if (content != null)
-                {
-                    Point pZero = new(0, 0);
-                    pZero = content.TranslatePoint(pZero, textBox);
-                    result.X = pZero.X;
-                    result.Y = pZero.Y;
-                }
-                else
-                {
-                    result.X = textBox.Padding.Left + textBox.BorderThickness.Left + 2;
-                    result.Y = textBox.Padding.Top + textBox.BorderThickness.Top;
-                }
-
+                result.X = textBox.Padding.Left + textBox.BorderThickness.Left + 2;
+                result.Y = textBox.Padding.Top + textBox.BorderThickness.Top;
             }
 
             return result;
