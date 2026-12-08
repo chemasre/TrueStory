@@ -89,18 +89,18 @@ namespace TrueStory
         Rectangle overlayMatchingBracketEnd;
         Rectangle overlayMatchingBracketStart;
 
+        bool columnSelectEnabled;
 
-        bool overlaySelectingArea;
+        bool overlayIsColumnSelectMode;
+        Point overlayColumnSelectStartPoint;
+        Point overlayColumnSelectEndPoint;
+        bool overlayHasColumnSelection;
+        int overlayColumnSelectStartColumn;
+        int overlayColumnSelectStartLine;
+        int overlayColumnSelectEndColumn;
+        int overlayColumnSelectEndLine;
 
-        bool overlayHasSelectedArea;
-
-        int overlaySelectedAreaCaret1Row;
-        int overlaySelectedAreaCaret1Column;
-
-        int overlaySelectedAreaCaret2Row;
-        int overlaySelectedAreaCaret2Column;
-
-        Rectangle overlaySelectedArea;
+        Rectangle overlayColumnSelect;
 
         const double overlayEpsilon = 0.1;
 
@@ -113,7 +113,6 @@ namespace TrueStory
 
             _window.FileEditorTextBox.TextChanged += OnTextBoxTextChanged;
             _window.FileEditorTextBox.PreviewKeyDown += OnKeyDown;
-            _window.FileEditorTextBox.PreviewKeyUp += OnKeyUp;
             _window.FileEditorTextBox.PreviewMouseLeftButtonDown += OnMouseLeftButtonDown;
             _window.FileEditorTextBox.PreviewMouseLeftButtonUp += OnMouseLeftButtonUp;
             _window.FileEditorTextBox.PreviewMouseMove += OnMouseMove;
@@ -148,7 +147,7 @@ namespace TrueStory
 
             lastSearch = null;
             lastSearchIsCaseSensitive = false;
-            
+
             lineNumbersEnabled = (window.Settings.GetInt("ShowLineNumbers", 1) != 0);
             UpdateLineNumbers();
             lineNumbersStringBuilder = new();
@@ -181,13 +180,13 @@ namespace TrueStory
             overlayMatchingBracketEnd.Focusable = false;
             overlay.Children.Add(overlayMatchingBracketEnd);
 
-            overlaySelectedArea = new();
+            overlayColumnSelect = new();
             //overlayColumnSelect.SetResourceReference(Rectangle.FillProperty, "TrueStoryEditableText");
-            overlaySelectedArea.Fill = new SolidColorBrush(Color.FromArgb(100, 255, 0, 255));
-            overlaySelectedArea.Stroke = null;
-            overlaySelectedArea.IsHitTestVisible = false;
-            overlaySelectedArea.Focusable = false;
-            overlay.Children.Add(overlaySelectedArea);
+            overlayColumnSelect.Fill = new SolidColorBrush(Color.FromArgb(100, 255, 0, 255));
+            overlayColumnSelect.Stroke = null;
+            overlayColumnSelect.IsHitTestVisible = false;
+            overlayColumnSelect.Focusable = false;
+            overlay.Children.Add(overlayColumnSelect);
 
             UpdateOverlay();
 
@@ -197,6 +196,7 @@ namespace TrueStory
             UpdateEditMenu();
             UpdateToolsMenu();
         }
+
 
         private void OnLayoutUpdated(object? sender, EventArgs e)
         {
@@ -269,7 +269,6 @@ namespace TrueStory
             UpdateLineNumbers(true);
             UpdateEditMenu();
             UpdateToolsMenu();
-            UpdateOverlay();
         }
 
         public void Unload()
@@ -280,15 +279,12 @@ namespace TrueStory
             textBox.IsUndoEnabled = true;
             ignoreChanges = false;
 
-            SelectByAreaCancel();
-
             loaded = false;
 
             UpdateInfoBar();
             UpdateLineNumbers();
             UpdateEditMenu();
             UpdateToolsMenu();
-            UpdateOverlay();
         }
 
 
@@ -543,7 +539,7 @@ namespace TrueStory
 
         void DoUndo()
         {
-            if(textBox.CanUndo)
+            if (textBox.CanUndo)
             {
                 textBox.Undo();
             }
@@ -551,7 +547,7 @@ namespace TrueStory
 
         void DoRedo()
         {
-            if(textBox.CanRedo)
+            if (textBox.CanRedo)
             {
                 textBox.Redo();
             }
@@ -664,11 +660,12 @@ namespace TrueStory
             int i = 0;
             int countSpaces = 0;
             bool nonSpaceFound = false;
-            while(i < Constants.tabAsSpaces.Length && i < part2.Length && !nonSpaceFound)
+            while (i < Constants.tabAsSpaces.Length && i < part2.Length && !nonSpaceFound)
             {
-                if(part2[i] == ' ')
-                {   countSpaces ++;
-                    i ++;
+                if (part2[i] == ' ')
+                {
+                    countSpaces++;
+                    i++;
                 }
                 else { nonSpaceFound = true; }
             }
@@ -679,7 +676,7 @@ namespace TrueStory
 
             ignoreChanges = false;
 
-            if(countSpaces > 0)
+            if (countSpaces > 0)
             {
                 ContentChange c = new();
                 c.Offset = position;
@@ -724,7 +721,7 @@ namespace TrueStory
         {
             if (!Keyboard.IsKeyDown(Key.LeftAlt) && !Keyboard.IsKeyDown(Key.RightAlt))
             {
-                SelectByAreaComplete();
+                overlayIsColumnSelectMode = false;
             }
         }
 
@@ -732,15 +729,32 @@ namespace TrueStory
         {
             if (Keyboard.IsKeyDown(Key.LeftAlt) || Keyboard.IsKeyDown(Key.RightAlt))
             {
-                Point p = e.GetPosition(textBox);
+                overlayIsColumnSelectMode = true;
 
-                SelectByAreaSetCaret1(p);
+                Size characterSize = OverlayCalculateColumnAndRowSize();
+                Point origin = OverlayTextOrigin();
+
+                Point p = e.GetPosition(textBox);
+                p.X += textBox.HorizontalOffset;
+                p.Y += textBox.VerticalOffset;
+                int c = (int)((p.X - origin.X) / characterSize.Width);
+                int r = (int)((p.Y - origin.Y) / characterSize.Height);
+
+                overlayColumnSelectStartPoint = new(origin.X + c * characterSize.Width, origin.Y + r * characterSize.Height);
+                overlayColumnSelectEndPoint = new(origin.X + (c + 1) * characterSize.Width, origin.Y + (r + 1) * characterSize.Height);
+
+                overlayHasColumnSelection = true;
+
+                UpdateOverlay();
 
                 e.Handled = true;
             }
             else
             {
-                SelectByAreaCancel();
+                overlayHasColumnSelection = false;
+                overlayIsColumnSelectMode = false;
+                textBox.IsReadOnly = false;
+                textBox.IsReadOnlyCaretVisible = true;
             }
         }
 
@@ -748,77 +762,32 @@ namespace TrueStory
         {
             if (Keyboard.IsKeyDown(Key.LeftAlt) || Keyboard.IsKeyDown(Key.RightAlt))
             {
-                if (overlaySelectingArea)
+                if (overlayIsColumnSelectMode)
                 {
+                    overlayIsColumnSelectMode = true;
+
+                    Size characterSize = OverlayCalculateColumnAndRowSize();
+                    Point origin = OverlayTextOrigin();
 
                     Point p = e.GetPosition(textBox);
+                    p.X += textBox.HorizontalOffset;
+                    p.Y += textBox.VerticalOffset;
+                    int c = (int)((p.X - origin.X) / characterSize.Width);
+                    int r = (int)((p.Y - origin.Y) / characterSize.Height);
 
-                    SelectByAreaSetCaret2(p);
+                    overlayColumnSelectEndPoint = new(origin.X + (c + 1) * characterSize.Width, origin.Y + (r + 1) * characterSize.Height);
+
+                    overlayHasColumnSelection = true;
+
+                    UpdateOverlay();
 
                     e.Handled = true;
 
                 }
+
+                e.Handled = true;
             }
         }
-
-        private void SelectByAreaCancel()
-        {
-            overlaySelectingArea = false;
-            overlayHasSelectedArea = false;
-        }
-
-        private void SelectByAreaComplete()
-        {
-            overlaySelectingArea = false;
-        }
-
-        private void SelectByAreaSetCaret2(Point p)
-        {
-            p.X += textBox.HorizontalOffset;
-            p.Y += textBox.VerticalOffset;
-
-            Size characterSize = SelectByAreaGetCharacterSize();
-            Point origin = SelectByAreaGetOrigin();
-
-            overlaySelectedAreaCaret2Column = (int)((p.X - origin.X) / characterSize.Width);
-            overlaySelectedAreaCaret2Row = (int)((p.Y - origin.Y) / characterSize.Height);
-
-            UpdateOverlay();
-        }
-
-        private void SelectByAreaSetCaret1(Point p)
-        {
-            overlaySelectingArea = true;
-
-            Size characterSize = SelectByAreaGetCharacterSize();
-            Point origin = SelectByAreaGetOrigin();
-
-            p.X += textBox.HorizontalOffset;
-            p.Y += textBox.VerticalOffset;
-            overlaySelectedAreaCaret1Column = (int)((p.X - origin.X) / characterSize.Width);
-            overlaySelectedAreaCaret1Row = (int)((p.Y - origin.Y) / characterSize.Height);
-
-            overlaySelectedAreaCaret2Column = overlaySelectedAreaCaret1Column;
-            overlaySelectedAreaCaret2Row = overlaySelectedAreaCaret1Row;
-
-            overlayHasSelectedArea = true;
-
-            UpdateOverlay();
-
-        }
-
-        private void OnKeyUp(object sender, KeyEventArgs e)
-        {
-            if (e.SystemKey == Key.LeftAlt || e.Key  == Key.RightAlt)
-            {
-                if (overlaySelectingArea)
-                {
-                    SelectByAreaComplete();
-                    e.Handled = true;
-                }
-            }
-        }
-
 
         void OnKeyDown(object sender, KeyEventArgs e)
         {
@@ -828,16 +797,16 @@ namespace TrueStory
 
                 double previousScrollOffset = textBox.VerticalOffset;
 
-                if(textBox.SelectionLength > 0)
+                if (textBox.SelectionLength > 0)
                 {
                     int startLine = textBox.GetLineIndexFromCharacterIndex(textBox.SelectionStart);
                     int endLine = textBox.GetLineIndexFromCharacterIndex(textBox.SelectionStart + textBox.SelectionLength);
 
-                    for(int line = startLine; line <= endLine; line ++)
+                    for (int line = startLine; line <= endLine; line++)
                     {
                         int lineStart = textBox.GetCharacterIndexFromLineIndex(line);
 
-                        if(isRemove) { DoRemoveTabSpacesAt(lineStart); }
+                        if (isRemove) { DoRemoveTabSpacesAt(lineStart); }
                         else { DoAddTabSpacesAt(lineStart); }
 
                     }
@@ -847,11 +816,11 @@ namespace TrueStory
                     int endLineIndex = textBox.GetCharacterIndexFromLineIndex(endLine);
 
                     int newLineLength = Environment.NewLine.Length;
-                    if(lastLineLength >= newLineLength)
+                    if (lastLineLength >= newLineLength)
                     {
                         string newLineCandidate = textBox.Text.Substring(endLineIndex + lastLineLength - newLineLength, newLineLength);
 
-                        if(newLineCandidate == Environment.NewLine)
+                        if (newLineCandidate == Environment.NewLine)
                         {
                             lastLineLength -= newLineLength;
                         }
@@ -953,8 +922,6 @@ namespace TrueStory
 
         void OnSelectionChanged(object sender, RoutedEventArgs e)
         {
-            SelectByAreaCancel();
-
             UpdateInfoBar();
             UpdateEditMenu();
             UpdateToolsMenu();
@@ -1026,7 +993,7 @@ namespace TrueStory
 
         void OverlaySetVisibilityIfNeeded(Rectangle rectangle, Visibility visibility)
         {
-            if(rectangle.Visibility != visibility) { rectangle.Visibility = visibility; }
+            if (rectangle.Visibility != visibility) { rectangle.Visibility = visibility; }
         }
 
         void OverlayMatchRectIfNeeded(Rectangle rectangle, Rect rect)
@@ -1063,7 +1030,7 @@ namespace TrueStory
 
             if (visible)
             {
-                OverlayMatchRectIfNeeded(rectangle, new Rect(elementLeft, elementTop, elementWidth, elementHeight));                
+                OverlayMatchRectIfNeeded(rectangle, new Rect(elementLeft, elementTop, elementWidth, elementHeight));
                 OverlaySetVisibilityIfNeeded(rectangle, Visibility.Visible);
             }
             else
@@ -1082,7 +1049,7 @@ namespace TrueStory
                 showCurrentLine = (currentLine >= textBox.GetFirstVisibleLineIndex() && currentLine <= textBox.GetLastVisibleLineIndex());
             }
 
-            bool showMatchingBrackets = matchingBracketsEnabled && loaded && textBox.SelectionLength == 0 && !overlaySelectingArea;
+            bool showMatchingBrackets = matchingBracketsEnabled && loaded && textBox.SelectionLength == 0 && !overlayIsColumnSelectMode;
             if (showMatchingBrackets)
             {
                 showMatchingBrackets = (textBox.Text.Length >= 2);
@@ -1092,7 +1059,7 @@ namespace TrueStory
             {
                 int characterIndex = textBox.CaretIndex;
                 int characterCount = textBox.Text.Length;
-                if (characterIndex >= characterCount) { characterIndex = characterCount - 1;  }
+                if (characterIndex >= characterCount) { characterIndex = characterCount - 1; }
                 char character = textBox.Text[characterIndex];
                 showMatchingBrackets = Constants.matchingBracketsStartCharacters.Contains(character) ||
                                        Constants.matchingBracketsEndCharacters.Contains(character);
@@ -1106,7 +1073,7 @@ namespace TrueStory
                 }
             }
 
-            if (showCurrentLine || showMatchingBrackets || overlayHasSelectedArea)
+            if (showCurrentLine || showMatchingBrackets || overlayHasColumnSelection)
             {
                 Rect? clipRect = OverlayGetClipRect();
 
@@ -1190,25 +1157,16 @@ namespace TrueStory
                         }
                     }
 
-                    if (overlayHasSelectedArea)
+                    if (overlayHasColumnSelection)
                     {
-                        Size characterSize = SelectByAreaGetCharacterSize();
-                        Point origin = SelectByAreaGetOrigin();
+                        Rect rect = new(overlayColumnSelectStartPoint, overlayColumnSelectEndPoint);
 
-
-                        Point p1 = new(origin.X + overlaySelectedAreaCaret1Column * characterSize.Width,
-                                                        origin.Y + overlaySelectedAreaCaret1Row * characterSize.Height);
-
-                        Point p2 = new(origin.X + (overlaySelectedAreaCaret2Column + 1) * characterSize.Width,
-                                                        origin.Y + (overlaySelectedAreaCaret2Row + 1) * characterSize.Height);
-
-                        Rect rect = new(p1, p2);
                         rect.X -= textBox.HorizontalOffset;
                         rect.Y -= textBox.VerticalOffset;
 
                         if (rect.Width < 1) { rect.Width = 1; }
 
-                        OverlayUpdateRectangle(overlaySelectedArea, rect, clipRect.Value);
+                        OverlayUpdateRectangle(overlayColumnSelect, rect, clipRect.Value);
 
                     }
                 }
@@ -1227,9 +1185,9 @@ namespace TrueStory
                 OverlaySetVisibilityIfNeeded(overlayMatchingBracketEnd, Visibility.Collapsed);
             }
 
-            if (!overlayHasSelectedArea)
+            if (!overlayHasColumnSelection)
             {
-                OverlaySetVisibilityIfNeeded(overlaySelectedArea, Visibility.Collapsed);
+                OverlaySetVisibilityIfNeeded(overlayColumnSelect, Visibility.Collapsed);
             }
 
         }
@@ -1282,7 +1240,7 @@ namespace TrueStory
 
         internal void OnShortcutUndo()
         {
-            if(loaded)
+            if (loaded)
             {
                 DoUndo();
             }
@@ -1290,7 +1248,7 @@ namespace TrueStory
 
         internal void OnShortcutRedo()
         {
-            if(loaded)
+            if (loaded)
             {
                 DoRedo();
             }
@@ -1306,7 +1264,7 @@ namespace TrueStory
 
         // Adapted from: https://stackoverflow.com/questions/9264398/how-to-calculate-wpf-textblock-width-for-its-known-font-size-and-characters
 
-        private Size SelectByAreaGetCharacterSize()
+        private Size OverlayCalculateColumnAndRowSize()
         {
             Size result;
 
@@ -1325,7 +1283,7 @@ namespace TrueStory
             return result;
         }
 
-        private Point SelectByAreaGetOrigin()
+        private Point OverlayTextOrigin()
         {
             Point result = new();
 
