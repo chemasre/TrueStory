@@ -43,6 +43,8 @@
         public static readonly char[] matchingBracketsStartCharacters = new char[] { '{', '[', '(' };
         public static readonly char[] matchingBracketsEndCharacters = new char[] { '}', ']', ')' };
 
+        public const double editorSelectionDefaultOpacity = 0.4;
+
         // AI
 
         public const string languageModelDefaultURL = "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent";

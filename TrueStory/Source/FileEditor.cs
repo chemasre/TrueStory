@@ -187,8 +187,11 @@ namespace TrueStory
 
             overlayColumnSelect = new();
             //overlayColumnSelect.SetResourceReference(Rectangle.FillProperty, "TrueStoryEditableText");
-            overlayColumnSelect.Fill = textBox.SelectionBrush;
-            overlayColumnSelect.Stroke = null;
+
+            Color c = ((SolidColorBrush)textBox.SelectionBrush).Color;
+            c = Color.FromArgb((int)(Constants.editorSelectionDefaultOpacity * 255), c.R, c.G, c.B);
+
+            overlayColumnSelect.Fill = new SolidColorBrush(c);
             overlayColumnSelect.IsHitTestVisible = false;
             overlayColumnSelect.Focusable = false;
             overlay.Children.Add(overlayColumnSelect);
@@ -296,10 +299,12 @@ namespace TrueStory
             if (_state == EditState.selectingArea || _state == EditState.areaSelected)
             {
                 textBox.CaretBrush = new SolidColorBrush(Color.FromArgb(0, 0, 0, 0));
+                textBox.SelectionOpacity = 0;
             }
             else if (_state == EditState.normal)
             {
                 textBox.CaretBrush = textBox.Foreground;
+                textBox.SelectionOpacity = Constants.editorSelectionDefaultOpacity;
             }
 
             editState = _state;
@@ -1071,7 +1076,7 @@ namespace TrueStory
 
         void UpdateOverlay()
         {
-            bool showCurrentLine = currentLineEnabled && loaded && textBox.SelectionLength == 0;
+            bool showCurrentLine = currentLineEnabled && loaded && textBox.SelectionLength == 0 && editState == EditState.normal;
             if (showCurrentLine)
             {
                 int currentLine = textBox.GetLineIndexFromCharacterIndex(textBox.CaretIndex);
@@ -1102,7 +1107,7 @@ namespace TrueStory
                 }
             }
 
-            if (showCurrentLine || showMatchingBrackets || editState == EditState.selectingArea)
+            if (showCurrentLine || showMatchingBrackets || editState == EditState.selectingArea || editState == EditState.areaSelected)
             {
                 Rect? clipRect = OverlayGetClipRect();
 
