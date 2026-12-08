@@ -92,14 +92,29 @@ namespace TrueStory
         Point overlayColumnSelectStartPoint;
         Point overlayColumnSelectEndPoint;
 
+        int overlayColumnSelectStartColumn;
+        int overlayColumnSelectStartRow;
+        int overlayColumnSelectEndColumn;
+        int overlayColumnSelectEndRow;
+
+
         Rectangle overlayColumnSelect;
+
+        class VirtualCursor
+        {
+            public int row;
+            public int column;
+            public Rectangle rectangle;
+        }
+
+        List<VirtualCursor> overlayVirtualCursors;
 
         enum EditState
         {
             normal,
             selectingArea,
-            multicursor,
-            areaSelected
+            areaSelected,
+            virtualCursors
         }
 
         EditState editState;
@@ -195,6 +210,8 @@ namespace TrueStory
             overlayColumnSelect.IsHitTestVisible = false;
             overlayColumnSelect.Focusable = false;
             overlay.Children.Add(overlayColumnSelect);
+
+            overlayVirtualCursors = new();
 
             UpdateOverlay();
 
@@ -760,11 +777,18 @@ namespace TrueStory
                 Point p = e.GetPosition(textBox);
                 p.X += textBox.HorizontalOffset;
                 p.Y += textBox.VerticalOffset;
-                int c = (int)((p.X - origin.X) / characterSize.Width);
-                int r = (int)((p.Y - origin.Y) / characterSize.Height);
+                overlayColumnSelectStartColumn = (int)((p.X - origin.X) / characterSize.Width);
+                overlayColumnSelectStartRow = (int)((p.Y - origin.Y) / characterSize.Height);
 
-                overlayColumnSelectStartPoint = new(origin.X + c * characterSize.Width, origin.Y + r * characterSize.Height);
-                overlayColumnSelectEndPoint = new(origin.X + (c + 1) * characterSize.Width, origin.Y + (r + 1) * characterSize.Height);
+                overlayColumnSelectStartPoint = new(origin.X + overlayColumnSelectStartColumn * characterSize.Width,
+                                                    origin.Y + overlayColumnSelectStartRow * characterSize.Height);
+
+                overlayColumnSelectEndPoint = new(origin.X + (overlayColumnSelectStartColumn + 1) * characterSize.Width,
+                                                  origin.Y + (overlayColumnSelectStartRow + 1) * characterSize.Height);
+
+                OverlayVirtualCursorsClear();
+                OverlayVirtualCursorsAddAt(overlayColumnSelectStartColumn + 1, overlayColumnSelectStartRow);
+
 
                 SetEditState(EditState.selectingArea);
 
@@ -779,6 +803,8 @@ namespace TrueStory
             }
         }
 
+
+
         private void OnMouseMove(object sender, MouseEventArgs e)
         {
             if (Keyboard.IsKeyDown(Key.LeftAlt) || Keyboard.IsKeyDown(Key.RightAlt))
@@ -791,10 +817,22 @@ namespace TrueStory
                     Point p = e.GetPosition(textBox);
                     p.X += textBox.HorizontalOffset;
                     p.Y += textBox.VerticalOffset;
-                    int c = (int)((p.X - origin.X) / characterSize.Width);
-                    int r = (int)((p.Y - origin.Y) / characterSize.Height);
+                    overlayColumnSelectEndColumn = (int)((p.X - origin.X) / characterSize.Width);
+                    overlayColumnSelectEndRow = (int)((p.Y - origin.Y) / characterSize.Height);
 
-                    overlayColumnSelectEndPoint = new(origin.X + (c + 1) * characterSize.Width, origin.Y + (r + 1) * characterSize.Height);
+                    overlayColumnSelectEndPoint = new(origin.X + (overlayColumnSelectEndColumn + 1) * characterSize.Width,
+                                                      origin.Y + (overlayColumnSelectEndRow + 1) * characterSize.Height);
+
+                    OverlayVirtualCursorsClear();
+
+                    int rowMin = Math.Min(overlayColumnSelectStartRow, overlayColumnSelectEndRow);
+                    int rowMax = Math.Max(overlayColumnSelectStartRow, overlayColumnSelectEndRow);
+                    int colMin = Math.Min(overlayColumnSelectStartColumn, overlayColumnSelectEndColumn);
+                    int colMax = Math.Max(overlayColumnSelectStartColumn, overlayColumnSelectEndColumn);
+                    for (int r = rowMin; r <= rowMax; r++)
+                    {
+                        OverlayVirtualCursorsAddAt(colMax + 1, r);
+                    }
 
                     UpdateOverlay();
 
@@ -1202,6 +1240,26 @@ namespace TrueStory
 
                         OverlayUpdateRectangle(overlayColumnSelect, rect, clipRect.Value);
 
+
+                        Size characterSize = OverlayCalculateColumnAndRowSize();
+                        Point origin = OverlayTextOrigin();
+
+                        foreach (VirtualCursor c in overlayVirtualCursors)
+                        {
+                            Point p1 = new Point(origin.X + c.column * characterSize.Width, origin.Y + c.row * characterSize.Height);
+                            Point p2 = new Point(origin.X + c.column * characterSize.Width, origin.Y + (c.row + 1) * characterSize.Height);
+                            Rect cursorRect = new(p1, p2);
+
+                            cursorRect.X -= textBox.HorizontalOffset;
+                            cursorRect.Y -= textBox.VerticalOffset;
+
+                            cursorRect.Width = 1;
+                            cursorRect.Height -= 1;
+
+                            OverlayUpdateRectangle(c.rectangle, cursorRect, clipRect.Value);
+
+                        }
+
                     }
                 }
             }
@@ -1339,6 +1397,31 @@ namespace TrueStory
             }
 
             return result;
+        }
+
+        private void OverlayVirtualCursorsClear()
+        {
+            foreach (VirtualCursor c in overlayVirtualCursors)
+            {
+                overlay.Children.Remove(c.rectangle);
+            }
+
+            overlayVirtualCursors.Clear();
+        }
+
+        private void OverlayVirtualCursorsAddAt(int c, int r)
+        {
+            if (overlayVirtualCursors.Find((cursor) => cursor.column == c && cursor.row == r) == null)
+            {
+                Rectangle rectangle = new();
+                rectangle.Fill = textBox.Foreground;
+                overlayVirtualCursors.Add(
+                    new() { column = c, row = r, rectangle = rectangle }
+                );
+
+                overlay.Children.Add(rectangle);
+            }
+
         }
 
     }
