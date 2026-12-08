@@ -187,7 +187,7 @@ namespace TrueStory
 
             overlayColumnSelect = new();
             //overlayColumnSelect.SetResourceReference(Rectangle.FillProperty, "TrueStoryEditableText");
-            overlayColumnSelect.Fill = new SolidColorBrush(Color.FromArgb(100, 255, 0, 255));
+            overlayColumnSelect.Fill = textBox.SelectionBrush;
             overlayColumnSelect.Stroke = null;
             overlayColumnSelect.IsHitTestVisible = false;
             overlayColumnSelect.Focusable = false;
@@ -1186,7 +1186,7 @@ namespace TrueStory
                         }
                     }
 
-                    if (editState == EditState.selectingArea)
+                    if (editState == EditState.selectingArea || editState == EditState.areaSelected)
                     {
                         Rect rect = new(overlayColumnSelectStartPoint, overlayColumnSelectEndPoint);
 
