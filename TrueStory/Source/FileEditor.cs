@@ -313,15 +313,18 @@ namespace TrueStory
 
         void SetEditState(EditState _state)
         {
-            if (_state == EditState.selectingArea || _state == EditState.areaSelected)
+            if (_state == EditState.selectingArea)
             {
                 textBox.CaretBrush = new SolidColorBrush(Color.FromArgb(0, 0, 0, 0));
                 textBox.SelectionOpacity = 0;
+                OverlayVirtualCursorsClear();
             }
             else if (_state == EditState.normal)
             {
                 textBox.CaretBrush = textBox.Foreground;
                 textBox.SelectionOpacity = Constants.editorSelectionDefaultOpacity;
+
+                OverlayVirtualCursorsClear();
             }
 
             editState = _state;
@@ -817,11 +820,15 @@ namespace TrueStory
                     Point p = e.GetPosition(textBox);
                     p.X += textBox.HorizontalOffset;
                     p.Y += textBox.VerticalOffset;
+
                     overlayColumnSelectEndColumn = (int)((p.X - origin.X) / characterSize.Width);
                     overlayColumnSelectEndRow = (int)((p.Y - origin.Y) / characterSize.Height);
 
-                    overlayColumnSelectEndPoint = new(origin.X + (overlayColumnSelectEndColumn + 1) * characterSize.Width,
+                    overlayColumnSelectEndPoint = new(origin.X + (overlayColumnSelectEndColumn) * characterSize.Width,
                                                       origin.Y + (overlayColumnSelectEndRow + 1) * characterSize.Height);
+
+                    overlayColumnSelectEndPoint.X = Math.Max(overlayColumnSelectEndPoint.X, overlayColumnSelectStartPoint.X);
+                    overlayColumnSelectEndPoint.Y = Math.Max(overlayColumnSelectEndPoint.Y, overlayColumnSelectStartPoint.Y);
 
                     OverlayVirtualCursorsClear();
 
@@ -831,7 +838,7 @@ namespace TrueStory
                     int colMax = Math.Max(overlayColumnSelectStartColumn, overlayColumnSelectEndColumn);
                     for (int r = rowMin; r <= rowMax; r++)
                     {
-                        OverlayVirtualCursorsAddAt(colMax + 1, r);
+                        OverlayVirtualCursorsAddAt(colMax, r);
                     }
 
                     UpdateOverlay();
