@@ -1,4 +1,5 @@
-﻿using System.Diagnostics;
+﻿using System.Data.Common;
+using System.Diagnostics;
 using System.Globalization;
 using System.Text;
 using System.Windows;
@@ -121,6 +122,8 @@ namespace TrueStory
 
         StringBuilder shiftBlockStringBuilder;
 
+        StringBuilder overlayAreaSelectStringBuilder;
+
         const double overlayEpsilon = 0.1;
 
         public FileEditor(MainWindow _window)
@@ -137,6 +140,7 @@ namespace TrueStory
             _window.FileEditorTextBox.PreviewMouseLeftButtonUp += OnMouseLeftButtonUp;
             _window.FileEditorTextBox.PreviewMouseMove += OnMouseMove;
             _window.FileEditorTextBox.SelectionChanged += OnSelectionChanged;
+            _window.FileEditorTextBox.PreviewLostKeyboardFocus += OnFocusLost;
 
 
             _window.LayoutUpdated += OnLayoutUpdated;
@@ -217,6 +221,8 @@ namespace TrueStory
 
             shiftBlockStringBuilder = new();
 
+            overlayAreaSelectStringBuilder = new();
+
             UpdateOverlay();
 
             UpdateInfoBar();
@@ -224,6 +230,11 @@ namespace TrueStory
 
             UpdateEditMenu();
             UpdateToolsMenu();
+        }
+
+        private void OnFocusLost(object sender, KeyboardFocusChangedEventArgs e)
+        {
+            if (editState == EditState.selectingArea || editState == EditState.areaSelected) { e.Handled = true;  }
         }
 
         private void OnLayoutUpdated(object? sender, EventArgs e)
@@ -293,6 +304,8 @@ namespace TrueStory
             loadedFilePath = _filePath;
             loaded = true;
 
+            textBox.Focus();
+
             UpdateInfoBar();
             UpdateLineNumbers(true);
             UpdateEditMenu();
@@ -332,6 +345,9 @@ namespace TrueStory
             }
 
             editState = _state;
+
+            UpdateInfoBar();
+
         }
 
 
@@ -339,10 +355,21 @@ namespace TrueStory
         {
             if (loaded)
             {
-                int line = textBox.GetLineIndexFromCharacterIndex(textBox.CaretIndex);
-                int count = textBox.LineCount;
-                int column = textBox.CaretIndex - textBox.GetCharacterIndexFromLineIndex(line);
-                infoBar.Content = String.Format("Línea {0:0} Columna {1:0} Total líneas {2:0}", line + 1, column + 1, count);
+                if (editState == EditState.normal)
+                {
+                    int line = textBox.GetLineIndexFromCharacterIndex(textBox.CaretIndex);
+                    int count = textBox.LineCount;
+                    int column = textBox.CaretIndex - textBox.GetCharacterIndexFromLineIndex(line);
+
+                    if (textBox.SelectionLength > 0) { infoBar.Content = String.Format(" Seleccionados {0:0} carácteres", textBox.SelectionLength); }
+                    else { infoBar.Content = String.Format("Línea {0:0} Columna {1:0} Total líneas {2:0}", line + 1, column + 1, count); }
+                }
+                else if (editState == EditState.selectingArea || editState == EditState.areaSelected)
+                {
+                    int rows = overlayColumnSelectEndRow - overlayColumnSelectStartRow + 1;
+                    int columns = overlayColumnSelectEndColumn - overlayColumnSelectStartColumn;
+                    infoBar.Content = String.Format("Seleccionadas {0:0} filas y {1:0} columnas", rows, columns);
+                }
             }
             else
             {
@@ -783,6 +810,9 @@ namespace TrueStory
                     overlayColumnSelectEndColumn = (int)((p.X - origin.X) / characterSize.Width);
                     overlayColumnSelectEndRow = (int)((p.Y - origin.Y) / characterSize.Height);
 
+                    if (overlayColumnSelectEndColumn < overlayColumnSelectStartColumn) { overlayColumnSelectEndColumn = overlayColumnSelectStartColumn; }
+                    if (overlayColumnSelectEndRow < overlayColumnSelectStartRow) { overlayColumnSelectEndRow = overlayColumnSelectStartRow; }
+
                     overlayColumnSelectEndPoint = new(origin.X + (overlayColumnSelectEndColumn) * characterSize.Width,
                                                       origin.Y + (overlayColumnSelectEndRow + 1) * characterSize.Height);
 
@@ -801,6 +831,7 @@ namespace TrueStory
                     }
 
                     UpdateOverlay();
+                    UpdateInfoBar();
 
                     e.Handled = true;
 
@@ -819,6 +850,7 @@ namespace TrueStory
                 {
                     Utils.Log("Selected area");
                     SetEditState(EditState.areaSelected);
+                    UpdateInfoBar();
 
                     e.Handled = true;
                 }
@@ -829,117 +861,190 @@ namespace TrueStory
 
         void OnKeyDown(object sender, KeyEventArgs e)
         {
-            if (e.Key == Key.Tab)
+            if (editState == EditState.selectingArea)
             {
-                bool isLeft = (e.KeyboardDevice.IsKeyDown(Key.LeftShift) || e.KeyboardDevice.IsKeyDown(Key.RightShift));
-
-                double previousScrollOffset = textBox.VerticalOffset;
-
-                if (textBox.SelectionLength > 0)
+                if (e.Key== Key.Escape)
                 {
-                    shiftBlockStringBuilder.Clear();
+                    SetEditState(EditState.normal);
+                    e.Handled = true;
+                }
 
-                    int blockStartLine = textBox.GetLineIndexFromCharacterIndex(textBox.SelectionStart);
-                    int blockStartCharacterIndex = textBox.GetCharacterIndexFromLineIndex(blockStartLine);
-                    int blockEndLine = textBox.GetLineIndexFromCharacterIndex(textBox.SelectionStart + textBox.SelectionLength);
-                    int blockEndLineCharacterIndex = textBox.GetCharacterIndexFromLineIndex(blockEndLine);
-                    string endLineText = textBox.GetLineText(blockEndLine);
-                    bool hasNewLine = endLineText.EndsWith(Environment.NewLine);
-                    int endLineLength = endLineText.Length - (hasNewLine ? Environment.NewLine.Length : 0);
-                    int blockLength = blockEndLineCharacterIndex + endLineLength - blockStartCharacterIndex;
+            }
+            else if (editState == EditState.areaSelected)
+            {
+                if (e.Key == Key.Escape)
+                {
+                    SetEditState(EditState.normal);
+                    e.Handled = true;
+                }
+                else if (e.Key == Key.Delete || e.Key == Key.Back)
+                {
+                    int startCharIndex = textBox.GetCharacterIndexFromLineIndex(overlayColumnSelectStartRow);
+                    int endLineCharIndex = textBox.GetCharacterIndexFromLineIndex(overlayColumnSelectEndRow);
+                    string endLine = textBox.GetLineText(overlayColumnSelectEndRow);
+                    int endCharIndex = endLineCharIndex + endLine.Length;
 
-                    String[] lines = textBox.Text.Substring(blockStartCharacterIndex, blockLength).Split(Environment.NewLine);
-                    for(int i = 0; i < lines.Length; i++)
+                    textBox.Select(startCharIndex, endCharIndex - startCharIndex);
+
+                    string[] lines = textBox.SelectedText.Split(Environment.NewLine);
+
+
+                    overlayAreaSelectStringBuilder.Clear();
+
+
+                    for (int i = 0; i < lines.Length; i++)
                     {
-                        if (!isLeft)
-                        {
-                            shiftBlockStringBuilder.Append(Constants.tabAsSpaces);
-                            shiftBlockStringBuilder.Append(lines[i]);
-                        }
+                        int startCol = overlayColumnSelectStartColumn;
+                        int endCol = overlayColumnSelectEndColumn;
+                        int colsToRemove = endCol - startCol;
+
+                        if (startCol >= lines[i].Length) { overlayAreaSelectStringBuilder.Append(lines[i]); }
                         else
                         {
-                            int firstNonSpace = BlockShiftFindFirstNonSpaceInLine(lines[i]);
+                            overlayAreaSelectStringBuilder.Append(lines[i], 0, startCol);
 
-                            int spacesLength = Math.Min(firstNonSpace, Constants.tabAsSpaces.Length);
-                            if (spacesLength > 0)
-                            { shiftBlockStringBuilder.Append(lines[i], spacesLength, lines[i].Length - spacesLength); }
-                            else
+                            if (startCol + colsToRemove < lines[i].Length)
                             {
-                                shiftBlockStringBuilder.Append(lines[i]);
+                                overlayAreaSelectStringBuilder.Append(lines[i], startCol + colsToRemove, lines[i].Length - (startCol + colsToRemove));
                             }
-
                         }
 
-                        if (i < lines.Length - 1) { shiftBlockStringBuilder.Append(Environment.NewLine); }
+                        if (i < lines.Length - 1) { overlayAreaSelectStringBuilder.Append(Environment.NewLine); }
+
                     }
 
-                    textBox.Select(blockStartCharacterIndex, blockLength);
-                    textBox.SelectedText = shiftBlockStringBuilder.ToString();
+                    textBox.SelectedText = overlayAreaSelectStringBuilder.ToString();
 
+                    overlayColumnSelectEndColumn = overlayColumnSelectStartColumn;
+                    overlayColumnSelectEndPoint.X = overlayColumnSelectStartPoint.X;
+
+                    OverlayVirtualCursorsClear();
+                    for (int r = overlayColumnSelectStartRow; r <= overlayColumnSelectEndRow; r++)
+                    {
+                        OverlayVirtualCursorsAddAt(overlayColumnSelectEndColumn, r);
+                    }
+
+                    UpdateOverlay();
+
+                    e.Handled = true;
                 }
-                else
-                {
-                    DoAddTabSpacesAt(textBox.CaretIndex);
-                }
 
-                // It seems that GetLineText can throw an System.ExecutionEngineException
-                // if you execute the code to move the scroll before invoking OnContentsChanged,
-                // as the event handlers can invoke this method.
-
-                textBox.ScrollToVerticalOffset(previousScrollOffset);
-
-                e.Handled = true;
             }
-            else if (e.Key == Key.Return)
+            else if (editState == EditState.normal)
             {
-                // Utils.Log("Detected return");
-
-                double previousScrollOffset = textBox.VerticalOffset;
-
-                int lineIndex = textBox.GetLineIndexFromCharacterIndex(textBox.CaretIndex);
-                string lineText = textBox.GetLineText(lineIndex);
-
-                int lastTabEquivalent = FindLastTabEquivalent(lineText);
-
-                string? tabPrefix = null;
-                if (lastTabEquivalent >= 0) { tabPrefix = lineText.Substring(0, lastTabEquivalent); }
-
-                int p = textBox.CaretIndex;
-                string newLineText = Environment.NewLine + (tabPrefix ?? "");
-
-                ignoreChanges = true;
-                textBox.Text = textBox.Text.Insert(p, newLineText);
-                textBox.CaretIndex = p + newLineText.Length;
-                ignoreChanges = false;
-
-                ContentChange c = new();
-                c.Offset = p;
-                c.Added = newLineText.Length;
-                c.AddedText = newLineText;
-                c.Removed = 0;
-                long time = DateTimeOffset.Now.ToUnixTimeMilliseconds();
-                c.DeltaTime = time - lastChangeTime;
-
-                lastChangeTime = time;
-
-                Utils.Log("Change Offset:" + c.Offset + " Added: " + c.Added + " Removed: " + c.Removed + " Text: " + c.AddedText);
-
-                OnContentsChanged?.Invoke(c);
-
-                // It seems that GetLineText can throw an System.ExecutionEngineException
-                // if you execute the code to move the scroll before invoking OnContentsChanged,
-                // as the event handlers can invoke this method.
-
-                textBox.ScrollToVerticalOffset(previousScrollOffset);
-
-                int line = textBox.GetLineIndexFromCharacterIndex(textBox.CaretIndex);
-                if (line > textBox.GetLastVisibleLineIndex())
+                if (e.Key == Key.Tab)
                 {
-                    double lineHeight = 0;
-                    if (textBox.Text.Length > 0) { lineHeight = textBox.GetRectFromCharacterIndex(0).Height; }
-                }
+                    bool isLeft = (e.KeyboardDevice.IsKeyDown(Key.LeftShift) || e.KeyboardDevice.IsKeyDown(Key.RightShift));
 
-                e.Handled = true;
+                    double previousScrollOffset = textBox.VerticalOffset;
+
+                    if (textBox.SelectionLength > 0)
+                    {
+                        shiftBlockStringBuilder.Clear();
+
+                        int blockStartLine = textBox.GetLineIndexFromCharacterIndex(textBox.SelectionStart);
+                        int blockStartCharacterIndex = textBox.GetCharacterIndexFromLineIndex(blockStartLine);
+                        int blockEndLine = textBox.GetLineIndexFromCharacterIndex(textBox.SelectionStart + textBox.SelectionLength);
+                        int blockEndLineCharacterIndex = textBox.GetCharacterIndexFromLineIndex(blockEndLine);
+                        string endLineText = textBox.GetLineText(blockEndLine);
+                        bool hasNewLine = endLineText.EndsWith(Environment.NewLine);
+                        int endLineLength = endLineText.Length - (hasNewLine ? Environment.NewLine.Length : 0);
+                        int blockLength = blockEndLineCharacterIndex + endLineLength - blockStartCharacterIndex;
+
+                        String[] lines = textBox.Text.Substring(blockStartCharacterIndex, blockLength).Split(Environment.NewLine);
+                        for (int i = 0; i < lines.Length; i++)
+                        {
+                            if (!isLeft)
+                            {
+                                shiftBlockStringBuilder.Append(Constants.tabAsSpaces);
+                                shiftBlockStringBuilder.Append(lines[i]);
+                            }
+                            else
+                            {
+                                int firstNonSpace = BlockShiftFindFirstNonSpaceInLine(lines[i]);
+
+                                int spacesLength = Math.Min(firstNonSpace, Constants.tabAsSpaces.Length);
+                                if (spacesLength > 0)
+                                { shiftBlockStringBuilder.Append(lines[i], spacesLength, lines[i].Length - spacesLength); }
+                                else
+                                {
+                                    shiftBlockStringBuilder.Append(lines[i]);
+                                }
+
+                            }
+
+                            if (i < lines.Length - 1) { shiftBlockStringBuilder.Append(Environment.NewLine); }
+                        }
+
+                        textBox.Select(blockStartCharacterIndex, blockLength);
+                        textBox.SelectedText = shiftBlockStringBuilder.ToString();
+
+                    }
+                    else
+                    {
+                        DoAddTabSpacesAt(textBox.CaretIndex);
+                    }
+
+                    // It seems that GetLineText can throw an System.ExecutionEngineException
+                    // if you execute the code to move the scroll before invoking OnContentsChanged,
+                    // as the event handlers can invoke this method.
+
+                    textBox.ScrollToVerticalOffset(previousScrollOffset);
+
+                    e.Handled = true;
+                }
+                else if (e.Key == Key.Return)
+                {
+                    // Utils.Log("Detected return");
+
+                    double previousScrollOffset = textBox.VerticalOffset;
+
+                    int lineIndex = textBox.GetLineIndexFromCharacterIndex(textBox.CaretIndex);
+                    string lineText = textBox.GetLineText(lineIndex);
+
+                    int lastTabEquivalent = FindLastTabEquivalent(lineText);
+
+                    string? tabPrefix = null;
+                    if (lastTabEquivalent >= 0) { tabPrefix = lineText.Substring(0, lastTabEquivalent); }
+
+                    int p = textBox.CaretIndex;
+                    string newLineText = Environment.NewLine + (tabPrefix ?? "");
+
+                    ignoreChanges = true;
+                    textBox.Text = textBox.Text.Insert(p, newLineText);
+                    textBox.CaretIndex = p + newLineText.Length;
+                    ignoreChanges = false;
+
+                    ContentChange c = new();
+                    c.Offset = p;
+                    c.Added = newLineText.Length;
+                    c.AddedText = newLineText;
+                    c.Removed = 0;
+                    long time = DateTimeOffset.Now.ToUnixTimeMilliseconds();
+                    c.DeltaTime = time - lastChangeTime;
+
+                    lastChangeTime = time;
+
+                    Utils.Log("Change Offset:" + c.Offset + " Added: " + c.Added + " Removed: " + c.Removed + " Text: " + c.AddedText);
+
+                    OnContentsChanged?.Invoke(c);
+
+                    // It seems that GetLineText can throw an System.ExecutionEngineException
+                    // if you execute the code to move the scroll before invoking OnContentsChanged,
+                    // as the event handlers can invoke this method.
+
+                    textBox.ScrollToVerticalOffset(previousScrollOffset);
+
+                    int line = textBox.GetLineIndexFromCharacterIndex(textBox.CaretIndex);
+                    if (line > textBox.GetLastVisibleLineIndex())
+                    {
+                        double lineHeight = 0;
+                        if (textBox.Text.Length > 0) { lineHeight = textBox.GetRectFromCharacterIndex(0).Height; }
+                    }
+
+                    e.Handled = true;
+
+                }
             }
         }
 
