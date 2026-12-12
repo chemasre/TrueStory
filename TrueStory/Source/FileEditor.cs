@@ -88,6 +88,8 @@ namespace TrueStory
         Rectangle overlayMatchingBracketEnd;
         Rectangle overlayMatchingBracketStart;
 
+        StringBuilder shiftBlockStringBuilder;
+
         const double overlayEpsilon = 0.1;
 
         public FileEditor(MainWindow _window)
@@ -161,6 +163,8 @@ namespace TrueStory
             overlayMatchingBracketEnd.IsHitTestVisible = false;
             overlayMatchingBracketEnd.Focusable = false;
             overlay.Children.Add(overlayMatchingBracketEnd);
+
+            shiftBlockStringBuilder = new();
 
             UpdateOverlay();
 
@@ -623,50 +627,6 @@ namespace TrueStory
 
         }
 
-        void DoRemoveTabSpacesAt(int position)
-        {
-            ignoreChanges = true;
-
-            string part1 = textBox.Text.Substring(0, position);
-            string part2 = textBox.Text.Substring(position);
-
-            int i = 0;
-            int countSpaces = 0;
-            bool nonSpaceFound = false;
-            while(i < Constants.tabAsSpaces.Length && i < part2.Length && !nonSpaceFound)
-            {
-                if(part2[i] == ' ')
-                {   countSpaces ++;
-                    i ++;
-                }
-                else { nonSpaceFound = true; }
-            }
-
-            part2 = part2.Substring(countSpaces);
-
-            textBox.Text = part1 + part2;
-
-            ignoreChanges = false;
-
-            if(countSpaces > 0)
-            {
-                ContentChange c = new();
-                c.Offset = position;
-                c.Added = 0;
-                c.AddedText = "";
-                c.Removed = countSpaces;
-                long time = DateTimeOffset.Now.ToUnixTimeMilliseconds();
-                c.DeltaTime = time - lastChangeTime;
-
-                lastChangeTime = time;
-
-                Utils.Log("Change Offset:" + c.Offset + " Added: " + c.Added + " Removed: " + c.Removed + " Text: " + c.AddedText);
-
-                OnContentsChanged?.Invoke(c);
-            }
-
-        }
-
         void DoAddTabSpacesAt(int position)
         {
             ignoreChanges = true;
@@ -693,40 +653,51 @@ namespace TrueStory
         {
             if (e.Key == Key.Tab)
             {
-                bool isRemove = (e.KeyboardDevice.IsKeyDown(Key.LeftShift) || e.KeyboardDevice.IsKeyDown(Key.RightShift));
+                bool isLeft = (e.KeyboardDevice.IsKeyDown(Key.LeftShift) || e.KeyboardDevice.IsKeyDown(Key.RightShift));
 
                 double previousScrollOffset = textBox.VerticalOffset;
 
                 if(textBox.SelectionLength > 0)
                 {
-                    int startLine = textBox.GetLineIndexFromCharacterIndex(textBox.SelectionStart);
-                    int endLine = textBox.GetLineIndexFromCharacterIndex(textBox.SelectionStart + textBox.SelectionLength);
+                    shiftBlockStringBuilder.Clear();
 
-                    for(int line = startLine; line <= endLine; line ++)
+                    int blockStartLine = textBox.GetLineIndexFromCharacterIndex(textBox.SelectionStart);
+                    int blockStartCharacterIndex = textBox.GetCharacterIndexFromLineIndex(blockStartLine);
+                    int blockEndLine = textBox.GetLineIndexFromCharacterIndex(textBox.SelectionStart + textBox.SelectionLength);
+                    int blockEndLineCharacterIndex = textBox.GetCharacterIndexFromLineIndex(blockEndLine);
+                    string endLineText = textBox.GetLineText(blockEndLine);
+                    bool hasNewLine = endLineText.EndsWith(Environment.NewLine);
+                    int endLineLength = endLineText.Length - (hasNewLine ? Environment.NewLine.Length : 0);
+                    int blockLength = blockEndLineCharacterIndex + endLineLength - blockStartCharacterIndex;
+
+                    String[] lines = textBox.Text.Substring(blockStartCharacterIndex, blockLength).Split(Environment.NewLine);
+                    for(int i = 0; i < lines.Length; i++)
                     {
-                        int lineStart = textBox.GetCharacterIndexFromLineIndex(line);
-
-                        if(isRemove) { DoRemoveTabSpacesAt(lineStart); }
-                        else { DoAddTabSpacesAt(lineStart); }
-
-                    }
-
-                    int startIndex = textBox.GetCharacterIndexFromLineIndex(startLine);
-                    int lastLineLength = textBox.GetLineLength(endLine);
-                    int endLineIndex = textBox.GetCharacterIndexFromLineIndex(endLine);
-
-                    int newLineLength = Environment.NewLine.Length;
-                    if(lastLineLength >= newLineLength)
-                    {
-                        string newLineCandidate = textBox.Text.Substring(endLineIndex + lastLineLength - newLineLength, newLineLength);
-
-                        if(newLineCandidate == Environment.NewLine)
+                        if (!isLeft)
                         {
-                            lastLineLength -= newLineLength;
+                            shiftBlockStringBuilder.Append(Constants.tabAsSpaces);
+                            shiftBlockStringBuilder.Append(lines[i]);
                         }
+                        else
+                        {
+                            int firstNonSpace = BlockShiftFindFirstNonSpaceInLine(lines[i]);
+
+                            int spacesLength = Math.Min(firstNonSpace, Constants.tabAsSpaces.Length);
+                            if (spacesLength > 0)
+                            { shiftBlockStringBuilder.Append(lines[i], spacesLength, lines[i].Length - spacesLength); }
+                            else
+                            {
+                                shiftBlockStringBuilder.Append(lines[i]);
+                            }
+
+                        }
+
+                        if (i < lines.Length - 1) { shiftBlockStringBuilder.Append(Environment.NewLine); }
                     }
 
-                    textBox.Select(startIndex, (endLineIndex + lastLineLength) - startIndex);
+                    textBox.Select(blockStartCharacterIndex, blockLength);
+                    textBox.SelectedText = shiftBlockStringBuilder.ToString();
+
                 }
                 else
                 {
@@ -1069,6 +1040,22 @@ namespace TrueStory
                 OverlaySetVisibilityIfNeeded(overlayMatchingBracketStart, Visibility.Collapsed);
                 OverlaySetVisibilityIfNeeded(overlayMatchingBracketEnd, Visibility.Collapsed);
             }
+
+        }
+
+        int BlockShiftFindFirstNonSpaceInLine(string line)
+        {
+            int firstNonSpace = -1;
+            int j = 0;
+            while (j < line.Length && firstNonSpace < 0)
+            {
+                if (line.ElementAt(j) != ' ') { firstNonSpace = j; }
+                else { j++; }
+            }
+
+            if (firstNonSpace < 0) { firstNonSpace = line.Length; }
+
+            return firstNonSpace;
 
         }
 
