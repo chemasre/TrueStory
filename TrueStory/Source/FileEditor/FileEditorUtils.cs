@@ -8,8 +8,52 @@ using System.Windows.Input;
 
 namespace TrueStory
 {
-    internal class FileEditorUtils
+    public partial class FileEditor
     {
+
+        public static int UtilsFindFirstNonSpace(string line)
+        {
+            int firstNonSpace = -1;
+            int j = 0;
+            while (j < line.Length && firstNonSpace < 0)
+            {
+                if (line.ElementAt(j) != ' ') { firstNonSpace = j; }
+                else { j++; }
+            }
+
+            if (firstNonSpace < 0) { firstNonSpace = line.Length; }
+
+            return firstNonSpace;
+
+        }
+
+        public static int UtilsFindLastTabEquivalent(string lineText)
+        {
+            int i = 0;
+            bool found = false;
+            int lastTabEquivalent = -1;
+
+            while (i < lineText.Length && !found)
+            {
+                int j = 0;
+                bool isTabEquivalent = false;
+                while (j < Constants.tabEquivalents.Length && !isTabEquivalent)
+                {
+                    if (lineText[i] == Constants.tabEquivalents[j]) { isTabEquivalent = true; }
+                    else { j++; }
+                }
+
+                if (!isTabEquivalent) { found = true; lastTabEquivalent = i; }
+                else
+                {
+                    i++;
+                }
+            }
+
+            return lastTabEquivalent;
+        }
+
+
         /**********************************************************************************************************/
         /*   Uses code from https://dev.to/tkouba/mapping-windows-virtual-keys-to-actual-characters-in-net-3n3a   */
         /**********************************************************************************************************/
@@ -65,7 +109,7 @@ namespace TrueStory
             }
         }
 
-        public static string? KeyEventToString(KeyEventArgs e)
+        public static string? UtilsKeyEventToString(KeyEventArgs e)
         {
             string? result = null;
 
