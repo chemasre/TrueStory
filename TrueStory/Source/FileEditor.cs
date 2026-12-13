@@ -232,7 +232,7 @@ namespace TrueStory
             {
                 string text = (string)e.DataObject.GetData(DataFormats.UnicodeText);
 
-                Utils.Log("Detected copy: " + text);
+                //Utils.Log("Detected copy: " + text);
 
                 DoCopyOrCut(Keyboard.IsKeyDown(Key.X));
 
@@ -241,11 +241,11 @@ namespace TrueStory
             }
             else
             {
-                Utils.Log("Unrecognized copy");
+                //Utils.Log("Unrecognized copy");
             }
 
             e.CancelCommand();
-            Utils.Log("Copy cancelled");
+            //Utils.Log("Copy cancelled");
 
         }
 
@@ -258,7 +258,7 @@ namespace TrueStory
                 string text = (string)e.SourceDataObject.GetData(DataFormats.UnicodeText);
                 e.FormatToApply = DataFormats.Text;
 
-                Utils.Log("Detected paste: " + text);
+                //Utils.Log("Detected paste: " + text);
 
 
                 DoPaste();
@@ -266,11 +266,11 @@ namespace TrueStory
             }
             else
             {
-                Utils.Log("Unrecognized paste");
+                //Utils.Log("Unrecognized paste");
             }
 
             e.CancelCommand();
-            Utils.Log("Paste cancelled");
+            //Utils.Log("Paste cancelled");
         }
 
         void OnTextBoxTextChanged(object sender, TextChangedEventArgs e)
@@ -309,7 +309,7 @@ namespace TrueStory
 
                     lastChangeTime = time;
 
-                    Utils.Log("Change Offset:" + cc.Offset + " Added: " + cc.Added + " Removed: " + cc.Removed + " Text: " + cc.AddedText);
+                    //Utils.Log("Change Offset:" + cc.Offset + " Added: " + cc.Added + " Removed: " + cc.Removed + " Text: " + cc.AddedText);
 
                     OnContentsChanged?.Invoke(cc);
                 }
@@ -582,7 +582,7 @@ namespace TrueStory
 
                     lastChangeTime = time;
 
-                    Utils.Log("Change Offset:" + c.Offset + " Added: " + c.Added + " Removed: " + c.Removed + " Text: " + c.AddedText);
+                    //Utils.Log("Change Offset:" + c.Offset + " Added: " + c.Added + " Removed: " + c.Removed + " Text: " + c.AddedText);
 
                     OnContentsChanged?.Invoke(c);
 
@@ -710,7 +710,7 @@ namespace TrueStory
                     c.DeltaTime = time - lastChangeTime;
                     lastChangeTime = time;
 
-                    Utils.Log("Change Offset:" + c.Offset + " Added: " + c.Added + " Removed: " + c.Removed + " Text: " + c.AddedText);
+                    //Utils.Log("Change Offset:" + c.Offset + " Added: " + c.Added + " Removed: " + c.Removed + " Text: " + c.AddedText);
 
                     ignoreChanges = true;
                     textBox.SelectedText = "";
@@ -736,7 +736,7 @@ namespace TrueStory
                     c.DeltaTime = time - lastChangeTime;
                     lastChangeTime = time;
 
-                    Utils.Log("Change Offset:" + c.Offset + " Added: " + c.Added + " Removed: " + c.Removed + " Text: " + c.AddedText);
+                    // Utils.Log("Change Offset:" + c.Offset + " Added: " + c.Added + " Removed: " + c.Removed + " Text: " + c.AddedText);
 
                     ignoreChanges = true;
                     textBox.SelectedText = SharedClipboard.Content;
@@ -931,7 +931,7 @@ namespace TrueStory
 
             lastChangeTime = time;
 
-            Utils.Log("Change Offset:" + c.Offset + " Added: " + c.Added + " Removed: " + c.Removed + " Text: " + c.AddedText);
+            // Utils.Log("Change Offset:" + c.Offset + " Added: " + c.Added + " Removed: " + c.Removed + " Text: " + c.AddedText);
 
             OnContentsChanged?.Invoke(c);
         }
