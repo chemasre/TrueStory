@@ -201,6 +201,13 @@ namespace TrueStory
             }
             else if (e.Key == Key.Delete || e.Key == Key.Back || addedCharacter != null)
             {
+                if (overlaySelectAreaEndRow >= textBox.LineCount)
+                {
+                    overlayAreaSelectStringBuilder.Clear();
+                    for (int i = 0; i < (overlaySelectAreaEndRow - textBox.LineCount + 1); i++)
+                    { overlayAreaSelectStringBuilder.AppendLine(); }
+                    textBox.AppendText(overlayAreaSelectStringBuilder.ToString());
+                }
 
                 int startCharIndex = textBox.GetCharacterIndexFromLineIndex(overlaySelectAreaStartRow);
                 int endLineCharIndex = textBox.GetCharacterIndexFromLineIndex(overlaySelectAreaEndRow);
